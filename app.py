@@ -545,16 +545,13 @@ def load_status() -> str:
     persona = load_persona()
     knowledge = load_knowledge()
     klen = len(knowledge.strip())
-    has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("TYPHOON_API_KEY") or os.getenv("OPENAI_API_KEY"))
-    mode = "API MODE (env key found)" if has_key else "DEMO MODE (no env key)"
-    base_url = getattr(persona, "base_url", "")
+    has_key = bool(os.getenv(\"GROQ_API_KEY\") or os.getenv(\"TYPHOON_API_KEY\") or os.getenv(\"OPENAI_API_KEY\"))
+    mode = \"ready\" if has_key else \"demo (no key set)\"
     return (
-        f"MODE: {mode}\n"
-        f"CHARACTER: {persona.name}\n"
-        f"MODEL: {persona.model}\n"
-        f"BASE_URL: {base_url}\n"
-        f"PERSONA: {PERSONA_PATH.name} (hot-reload on send)\n"
-        f"KNOWLEDGE: {klen} chars loaded from knowledge/"
+        f\"mode: {mode}\\n\"
+        f\"character: {persona.name}\\n\"
+        f\"user: {USER_NAME}\\n\"
+        f\"knowledge: {klen} chars loaded\"
     )
 
 
