@@ -663,11 +663,7 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                     minimum=0.0, maximum=1.2, value=0.87, step=0.05,
                     label="Temperature (chaos level)",
                 )
-                api_key_box = gr.Textbox(
-                    label="API KEY (GROQ) — OPTIONAL",
-                    placeholder="leave blank = demo / use GROQ_API_KEY env",
-                    type="password",
-                )
+                api_key_box = gr.Textbox(visible=False, value="")
         with gr.Column(scale=5):
             with gr.Group():
                 gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">status</span><span class="panel-code">sys</span></div></div>""")
