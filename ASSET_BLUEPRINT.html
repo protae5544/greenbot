@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>GREENBOT // Asset Blueprint</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap');
+  :root{--toxic:#00ff8a;--teal:#19c9a0;--dim:#9ef3d2;--bg:#050b0a;--panel:#0a1714;--line:rgba(0,255,138,.4);}
+  *{box-sizing:border-box}
+  body{margin:0;background:#050b0a;color:#d6fff0;font-family:'Share Tech Mono',monospace;}
+  .wrap{max-width:1400px;margin:0 auto;padding:24px;}
+  h1{font-family:'Orbitron',sans-serif;color:var(--toxic);letter-spacing:2px;margin:0 0 6px;font-size:28px}
+  .sub{color:#8fd9bf;margin-bottom:22px;line-height:1.6}
+  .note{background:#0b1f1a;border:1px solid var(--line);padding:14px 16px;margin:14px 0 24px;color:#cfeee2;line-height:1.7}
+  .note b{color:var(--toxic)}
+  .layout{display:grid;grid-template-columns:340px 1fr;grid-template-rows:auto 520px auto auto;gap:14px;margin:20px 0 30px;}
+  .slot{border:2px dashed rgba(0,255,138,.55);background:rgba(0,255,138,.04);position:relative;padding:14px;min-height:90px;overflow:hidden;}
+  .slot:hover{background:rgba(0,255,138,.09);border-color:var(--toxic);}
+  .slot .tag{display:inline-block;font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1px;color:#001a0f;background:var(--toxic);padding:4px 8px;margin-bottom:8px;}
+  .slot .name{font-family:'Orbitron',sans-serif;color:var(--dim);font-size:15px;margin-bottom:6px;}
+  .slot .size{color:var(--toxic);font-size:18px;margin:6px 0;}
+  .slot .meta{color:#9bcfba;font-size:12px;line-height:1.7;}
+  .slot .file{margin-top:8px;color:#ffe08a;font-size:12px;word-break:break-all;}
+  .hdr{grid-column:1/3;min-height:140px;background:linear-gradient(180deg,rgba(0,255,138,.08),rgba(0,0,0,0));}
+  .avatar{grid-row:2/4;}
+  .thought{min-height:150px;}
+  .chat{min-height:320px;}
+  .controls{grid-column:1/3;min-height:110px;}
+  .sys{grid-column:1/3;min-height:110px;}
+  .bg-layer{grid-column:1/3;min-height:120px;border-style:solid;border-color:rgba(25,201,160,.5);background:repeating-linear-gradient(135deg,rgba(25,201,160,.04),rgba(25,201,160,.04) 10px,transparent 10px,transparent 20px);}
+  .inner-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px;}
+  .mini{border:1px dashed rgba(127,255,212,.5);padding:10px;background:rgba(0,0,0,.25);min-height:90px;}
+  .mini .name{font-size:12px;}
+  .mini .size{font-size:14px;}
+  table{width:100%;border-collapse:collapse;margin:10px 0 30px;font-size:13px;}
+  th,td{border:1px solid rgba(0,255,138,.25);padding:10px 10px;vertical-align:top;text-align:left;}
+  th{color:var(--toxic);font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1px;background:rgba(0,255,138,.07);}
+  td code{color:#ffe08a;}
+  .sec-title{font-family:'Orbitron',sans-serif;color:var(--dim);margin:28px 0 10px;font-size:18px;letter-spacing:1px;}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 6px;color:#9bcfba;font-size:12px;}
+  .sw{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:6px;border:1px solid #555;}
+  .footer{margin-top:30px;color:#7fb39f;font-size:12px;line-height:1.8;border-top:1px solid rgba(0,255,138,.2);padding-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GREENBOT / MURDOC HUD — โครงร่างวางภาพ (Asset Blueprint)</h1>
+  <div class="sub">เปิดไฟล์นี้ในเบราว์เซอร์ได้เลย ใช้เป็นแผนวาด/เจนภาพ แล้วเอาไฟล์ไปวางในโฟลเดอร์ <code style="color:#ffe08a">murdoc_gradio/assets/</code></div>
+
+  <div class="note">
+    <b>วิธีใช้สั้นๆ:</b> สร้างรูปตามขนาดด้านล่าง → ตั้งชื่อไฟล์ให้ตรง → วางไว้ใน <b>assets/</b> (ตามโฟลเดอร์ย่อย) → ส่งไฟล์มาให้ผม หรือบอกผมว่า "ใส่ assets ให้แล้ว" เดี๋ยวผมแพตช์ <code>app.py</code> ให้อ่านรูปเหล่านี้อัตโนมัติแทนของเดิม.<br>
+    <b>กติกาไฟล์:</b> พื้นหลังใช้ <b>.jpg/.webp</b> (ไฟล์เล็ก) | รูปที่ต้องโปร่งใส (พอร์ตเทรต/ไอคอน/เอฟเฟกต์) ใช้ <b>.png/.webp พื้นหลังโปร่งใส</b> | อนิเมชันใช้ <b>.gif / .apng / .webm</b> หรือแยก 3 เฟรม.
+  </div>
+
+  <div class="sec-title">แผนผังหน้า (ตำแหน่งแต่ละช่อง)</div>
+  <div class="legend">
+    <span><span class="sw" style="background:rgba(0,255,138,.12);border-color:#00ff8a"></span>ช่องใส่รูป/ภาพ</span>
+    <span><span class="sw" style="background:repeating-linear-gradient(135deg,rgba(25,201,160,.2),rgba(25,201,160,.2) 3px,transparent 3px,transparent 6px);border-color:#19c9a0"></span>เลเยอร์พื้นหลัง</span>
+  </div>
+
+  <div class="layout">
+    <div class="slot hdr">
+      <div class="tag">A1 — HEADER BANNER</div>
+      <div class="name">แบนเนอร์ด้านบน (หลังหัวข้อ KONG STUDIOS / MURDOC TERMINAL)</div>
+      <div class="size">ขนาดแนะนำ: 1500 x 220 px (หรือ 3000 x 440 px @2x)</div>
+      <div class="meta">ภาพกว้างเต็มจอ แนวนอน. ใส่รายละเอียด sci-fi/โลหะ/สายไฟ/แสงเขียวได้เยอะ เพราะจะมีตัวหนังสือทับด้านหน้า (เว้นโซนกลางซ้ายให้โล่งหน่อย). ขอบบน/ล่างค่อยๆ จางเข้าพื้นหลัง.</div>
+      <div class="file">ไฟล์: assets/bg_header.png (หรือ .jpg/.webp)</div>
+    </div>
+
+    <div class="slot avatar">
+      <div class="tag">A2 — AVATAR PORTRAIT</div>
+      <div class="name">พอร์ตเทรต Murdoc (ด้านซ้าย)</div>
+      <div class="size">ขนาดแนะนำ: 800 x 1000 px (แนวตั้ง 4:5) พื้นหลังโปร่งใส</div>
+      <div class="meta">ตัวละครครึ่งตัว/ bust shot อยู่กลางภาพ. พื้นหลังโปร่งใส (PNG) เพื่อวางบนเฟรมเรืองแสง. เผื่อพื้นที่รอบตัว 10% อย่าติดขอบ. จะถูกย่อให้กว้างประมาณ 280-340px บนจอ.<br><br>
+      <b>ถ้าทำอนิเมชันท่า (แนะนำ):</b> ทำ 3 รูป/ไฟล์ แยกตามสถานะ
+      <div class="inner-grid" style="grid-template-columns:1fr;gap:8px;margin-top:10px;">
+        <div class="mini"><div class="name">idle (ปกติ/รอ)</div><div class="size">800x1000 px</div><div class="file">assets/avatar_idle.png</div></div>
+        <div class="mini"><div class="name">thinking (กำลังคิด)</div><div class="size">800x1000 px</div><div class="file">assets/avatar_thinking.png (หรือ .gif)</div></div>
+        <div class="mini"><div class="name">talking (กำลังตอบ)</div><div class="size">800x1000 px</div><div class="file">assets/avatar_talking.png (หรือ .gif)</div></div>
+      </div>
+      </div>
+    </div>
+
+    <div class="slot thought">
+      <div class="tag">A3 — THOUGHT PANEL BG</div>
+      <div class="name">พื้นหลังกล่อง "THOUGHT MONITOR" (ความคิด Murdoc)</div>
+      <div class="size">ขนาดแนะนำ: 1200 x 320 px</div>
+      <div class="meta">ภาพแนวนอนจางๆ (หน้าจอแฮกเกอร์/คลื่นสัญญาณ/วงจร). ต้องมืดพอให้อ่านตัวหนังสือสีเขียวอ่อนทับได้. ความทึบควรต่ำ/โทนมืด.</div>
+      <div class="file">ไฟล์: assets/bg_thought.png (หรือ .jpg/.webp)</div>
+    </div>
+
+    <div class="slot chat">
+      <div class="tag">A4 — CHAT / COMMS DISPLAY BG</div>
+      <div class="name">พื้นหลังกล่องแชตหลัก</div>
+      <div class="size">ขนาดแนะนำ: 1200 x 900 px</div>
+      <div class="meta">พื้นหลังจางมากๆ (ฮอโลแกรม/กริด/terminal noise) เพราะมีข้อความแชตทับทั้งกล่อง. ควรมืดและไม่รก.</div>
+      <div class="file">ไฟล์: assets/bg_chat.png (หรือ .jpg/.webp)</div>
+    </div>
+
+    <div class="slot controls">
+      <div class="tag">A5 — CONTROL / ICONS STRIP</div>
+      <div class="name">ไอคอนปุ่มและแถบคอนโทรล</div>
+      <div class="meta">
+        <div class="inner-grid">
+          <div class="mini"><div class="name">ไอคอน TRANSMIT (ส่ง)</div><div class="size">128 x 128 px</div><div class="meta">โปร่งใส</div><div class="file">assets/icons/btn_transmit.png</div></div>
+          <div class="mini"><div class="name">ไอคอน REGEN (ตอบใหม่)</div><div class="size">128 x 128 px</div><div class="meta">โปร่งใส</div><div class="file">assets/icons/btn_regen.png</div></div>
+          <div class="mini"><div class="name">ไอคอน PURGE (ล้าง)</div><div class="size">128 x 128 px</div><div class="meta">โปร่งใส</div><div class="file">assets/icons/btn_purge.png</div></div>
+          <div class="mini"><div class="name">ไอคอนสถานะ/LED (ตกแต่ง)</div><div class="size">64 x 64 px</div><div class="meta">โปร่งใส</div><div class="file">assets/icons/status_led.png</div></div>
+          <div class="mini"><div class="name">โลโก้/สัญลักษณ์วง (ตกแต่งมุม)</div><div class="size">256 x 256 px</div><div class="meta">โปร่งใส</div><div class="file">assets/icons/logo_badge.png</div></div>
+          <div class="mini"><div class="name">เฟรมครอบพอร์ตเทรต (ถ้าต้องการ)</div><div class="size">900 x 1100 px</div><div class="meta">โปร่งใส กลางกลวง</div><div class="file">assets/avatar_frame.png</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slot bg-layer">
+      <div class="tag">A6 — GLOBAL PAGE BACKGROUND</div>
+      <div class="name">พื้นหลังทั้งหน้า (ใหญ่ที่สุด อยู่หลังสุด)</div>
+      <div class="size">ขนาดแนะนำ: 1920 x 1080 px (หรือ 2560 x 1440 px)</div>
+      <div class="meta">ฉากหลัก: ห้องสตูดิโอ/โรงงานมืด, โลหะ, สปอตไลต์ด้านบน, โทนเขียว-ทีล. บริเวณกลาง-บนสว่างกว่าขอบ. จะถูกครอบแบบ cover (อาจถูกครอปตามขนาดจอ) เลยอย่าใส่รายละเอียดสำคัญชิดขอบ.</div>
+      <div class="file">ไฟล์: assets/bg_main.jpg (หรือ .webp)</div>
+    </div>
+  </div>
+  <div class="sec-title">สเปกไฟล์ (สรุปชื่อไฟล์ + ขนาด + ฟอร์แมต)</div>
+  <table>
+    <tr><th>#</th><th>ส่วน</th><th>ชื่อไฟล์ (วางใน murdoc_gradio/)</th><th>ขนาด (px กว้าง x สูง)</th><th>ฟอร์แมต</th><th>หมายเหตุ</th></tr>
+    <tr><td>A6</td><td>พื้นหลังทั้งหน้า</td><td><code>assets/bg_main.jpg</code></td><td>1920x1080 (หรือ 2560x1440)</td><td>JPG/WebP</td><td>ภาพใหญ่สุด; โทนมืด เขียว-ทีล มีสปอตไลต์ด้านบน</td></tr>
+    <tr><td>A1</td><td>แบนเนอร์หัวเว็บ</td><td><code>assets/bg_header.png</code></td><td>1500x220 (@2x: 3000x440)</td><td>PNG/WebP</td><td>กว้างเต็ม, ขอบจาง; เว้นที่ให้ตัวหนังสือทับ</td></tr>
+    <tr><td>A2</td><td>พอร์ตเทรต (ปกติ)</td><td><code>assets/avatar_idle.png</code></td><td>800x1000</td><td>PNG โปร่งใส</td><td>ครึ่งตัว กลางภาพ เผื่อขอบ 10%</td></tr>
+    <tr><td>A2</td><td>พอร์ตเทรต (กำลังคิด)</td><td><code>assets/avatar_thinking.png</code></td><td>800x1000</td><td>PNG โปร่งใส (หรือ GIF)</td><td>ท่าคิด/มองข้าง; ถ้าทำ GIF ขนาดเท่ากัน</td></tr>
+    <tr><td>A2</td><td>พอร์ตเทรต (กำลังตอบ)</td><td><code>assets/avatar_talking.png</code></td><td>800x1000</td><td>PNG โปร่งใส (หรือ GIF)</td><td>ท่าพูด/ยิ้มเจ้าเล่ห์; ถ้าทำ GIF ขนาดเท่ากัน</td></tr>
+    <tr><td>A2b</td><td>เฟรมครอบพอร์ตเทรต (ถ้าต้องการ)</td><td><code>assets/avatar_frame.png</code></td><td>900x1100</td><td>PNG โปร่งใส</td><td>กรอบกลวงตรงกลางให้เห็นรูป</td></tr>
+    <tr><td>A3</td><td>พื้นกล่องความคิด</td><td><code>assets/bg_thought.png</code></td><td>1200x320</td><td>PNG/JPG/WebP</td><td>มืด อ่านข้อความทับได้</td></tr>
+    <tr><td>A4</td><td>พื้นกล่องแชต</td><td><code>assets/bg_chat.png</code></td><td>1200x900</td><td>PNG/JPG/WebP</td><td>มืดมาก ไม่รก</td></tr>
+    <tr><td>A5</td><td>ไอคอนปุ่มส่ง</td><td><code>assets/icons/btn_transmit.png</code></td><td>128x128</td><td>PNG โปร่งใส</td><td>ไอคอนเดี่ยว สีเขียว/ทีล</td></tr>
+    <tr><td>A5</td><td>ไอคอนปุ่มตอบใหม่</td><td><code>assets/icons/btn_regen.png</code></td><td>128x128</td><td>PNG โปร่งใส</td><td>ไอคอนเดี่ยว</td></tr>
+    <tr><td>A5</td><td>ไอคอนปุ่มล้าง</td><td><code>assets/icons/btn_purge.png</code></td><td>128x128</td><td>PNG โปร่งใส</td><td>ไอคอนเดี่ยว</td></tr>
+    <tr><td>A5</td><td>ไอคอนสถานะ/LED</td><td><code>assets/icons/status_led.png</code></td><td>64x64</td><td>PNG โปร่งใส</td><td>ตกแต่งเล็กๆ</td></tr>
+    <tr><td>A5</td><td>โลโก้/แบดจ์</td><td><code>assets/icons/logo_badge.png</code></td><td>256x256</td><td>PNG โปร่งใส</td><td>มุม/ตราประจำตัว</td></tr>
+  </table>
+
+  <div class="sec-title">อนิเมชัน / เอฟเฟกต์ (แยกไฟล์ ถ้าจะทำ)</div>
+  <table>
+    <tr><th>เอฟเฟกต์</th><th>ชื่อไฟล์</th><th>ขนาด</th><th>ฟอร์แมต</th><th>ทำแบบไหน</th></tr>
+    <tr><td>ลูปสแกนไลน์/ฮอโลแกรม (วางทับพอร์ตเทรต)</td><td><code>assets/anim/scanlines_overlay.png</code></td><td>800x1000</td><td>PNG โปร่งใส (ลายบางๆ)</td><td>ภาพนิ่งโปร่งใส ผมใส่แอนิเมชันเลื่อนให้ได้; หรือทำเป็น .gif 800x1000 ก็ได้</td></tr>
+    <tr><td>กลิตช์/สัญญาณรบกวน (ทับตอนคิด)</td><td><code>assets/anim/glitch_overlay.gif</code></td><td>1200x320</td><td>GIF/APNG โปร่งใส</td><td>ลูปสั้น 0.5-1 วิ; จะโชว์เฉพาะตอนกำลังคิด</td></tr>
+    <tr><td>เส้นสัญญาณชีพ/คลื่นเสียง (ตกแต่งใต้พอร์ตเทรต)</td><td><code>assets/anim/waveform.gif</code></td><td>600x80</td><td>GIF/APNG โปร่งใส</td><td>ลูปสั้น; ทางเลือกแทนแท่ง EQ ที่มีอยู่</td></tr>
+    <tr><td>อนิเมชันพอร์ตเทรตแบบเต็ม (ทางเลือกแทน 3 เฟรม)</td><td><code>assets/avatar_idle.gif</code> ฯลฯ</td><td>800x1000</td><td>GIF/APNG โปร่งใส</td><td>ถ้าทำ GIF/APNG ชื่อไฟล์เดียวกับเฟรมนั้นๆ ได้เลย</td></tr>
+  </table>
+
+  <div class="sec-title">ข้อกำหนดที่ช่วยให้ "ใส่แล้วสวย"</div>
+  <div class="note">
+    - <b>โทนสี:</b> เขียวพิษ #00FF8A, ทีล #19C9A0, พื้นมืด #050B0A. แสงเรือง (glow) สีเขียวอ่อน.<br>
+    - <b>ความมืดพื้นหลัง:</b> A3/A4 ต้องมืดพอให้ข้อความสีเขียวอ่อน (#d6fff0) อ่านออก.<br>
+    - <b>Safe area:</b> พื้นหลังหลัก (A6) รายละเอียดสำคัญอยู่กลางภาพ ไม่ชิดขอบ (ขอบโดนครอปได้).<br>
+    - <b>โปร่งใสจริง:</b> พอร์ตเทรต/ไอคอน/overlay ต้องเป็น alpha transparency ไม่ใช่พื้นดำทึบ.<br>
+    - <b>ขนาดไฟล์:</b> พยายามให้ bg_main &lt; 800KB, รูปอื่น &lt; 300KB เพื่อโหลดเร็วบน Space.<br>
+    - <b>ชื่อไฟล์ต้องตรงเป๊ะ</b> (ตัวพิมพ์เล็ก, ตามตาราง) — ผมจะเขียนโค้ดอ้างชื่อพวกนี้.
+  </div>
+
+  <div class="sec-title">โครงโฟลเดอร์ที่จะวาง</div>
+  <div class="note" style="font-family:'Share Tech Mono',monospace;white-space:pre;line-height:1.6">murdoc_gradio/
+  app.py
+  assets/
+    bg_main.jpg
+    bg_header.png
+    bg_thought.png
+    bg_chat.png
+    avatar_idle.png
+    avatar_thinking.png
+    avatar_talking.png
+    avatar_frame.png          (ถ้ามี)
+    icons/
+      btn_transmit.png
+      btn_regen.png
+      btn_purge.png
+      status_led.png
+      logo_badge.png
+    anim/
+      scanlines_overlay.png
+      glitch_overlay.gif
+      waveform.gif</div>
+
+  <div class="footer">
+    <b>เมื่อทำรูปเสร็จ:</b> วางไฟล์ตามโครงด้านบน แล้วบอกผมว่า "ใส่รูปแล้ว" (หรือส่งพาธโฟลเดอร์) — ผมจะเชื่อม assets เข้ากับ <code>app.py</code> (พื้นหลัง/พอร์ตเทรต/ไอคอน/overlay) แล้ว push ขึ้น greenbot Space ให้.<br>
+    ไม่จำเป็นต้องทำครบทุกไฟล์ — ทำมาก่อนได้เท่าที่มี (เช่น แค่ bg_main + avatar_idle) ที่เหลือจะใช้ของเดิมไปก่อน.
+  </div>
+</div>
+</body>
+</html>

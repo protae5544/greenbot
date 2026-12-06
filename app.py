@@ -20,9 +20,51 @@ except Exception:  # running locally without the spaces package
 
 BASE_DIR = Path(__file__).parent
 
-# --- Assets (inline SVG so no external files needed) ---
+# --- Assets ---
 
-AVATAR_SVG = r"""
+ASSETS_DIR = BASE_DIR / "assets"
+
+
+def _data_uri(path: Path) -> str:
+    if not path.exists():
+        return ""
+    mime = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+        ".svg": "image/svg+xml",
+    }.get(path.suffix.lower(), "application/octet-stream")
+    import base64
+    b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def _asset(name: str) -> str:
+    return _data_uri(ASSETS_DIR / name)
+
+
+# Preload assets as data URIs (served inline; keeps deploy self-contained).
+BG_MAIN = _asset("bg_main.jpg")
+BG_HEADER = _asset("bg_header.png")
+BG_THOUGHT = _asset("bg_thought.png")
+BG_CHAT = _asset("bg_chat.png")
+AVATAR_IDLE_IMG = _asset("avatar_idle.png")
+AVATAR_TALKING_IMG = _asset("avatar_talking.png")
+AVATAR_THINKING_IMG = _asset("avatar_thinking.png")
+AVATAR_FRAME = _asset("avatar_frame.png")
+SCANLINES = _asset("anim/scanlines_overlay.png")
+GLITCH_OVERLAY = _asset("anim/glitch_overlay.gif")
+WAVEFORM = _asset("anim/waveform.gif")
+ICON_TRANSMIT = _asset("icons/btn_transmit.png")
+ICON_REGEN = _asset("icons/btn_regen.png")
+ICON_PURGE = _asset("icons/btn_purge.png")
+ICON_LED = _asset("icons/status_led.png")
+ICON_LOGO = _asset("icons/logo_badge.png")
+
+
+AVATAR_SVG_FALLBACK = r"""
 <svg width="170" height="170" viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-label="Murdoc portrait">
   <defs>
     <radialGradient id="faceg" cx="50%" cy="35%" r="65%">
@@ -32,37 +74,10 @@ AVATAR_SVG = r"""
     <filter id="glowg"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <clipPath id="hexclip"><polygon points="85,8 150,42 150,118 85,152 20,118 20,42"/></clipPath>
   </defs>
-  <!-- outer frame -->
   <polygon points="85,4 154,40 154,120 85,156 16,120 16,40" fill="#06110d" stroke="#00ff8a" stroke-width="2" filter="url(#glowg)"/>
-  <polygon points="85,12 146,45 146,115 85,148 24,115 24,45" fill="none" stroke="#19c9a0" stroke-width="1" opacity="0.7"/>
   <g clip-path="url(#hexclip)">
     <rect x="0" y="0" width="170" height="170" fill="url(#faceg)"/>
-    <!-- scanlines -->
-    <g stroke="#00ff8a" stroke-width="0.5" opacity="0.12">
-      <line x1="0" y1="20" x2="170" y2="20"/><line x1="0" y1="35" x2="170" y2="35"/><line x1="0" y1="50" x2="170" y2="50"/>
-      <line x1="0" y1="65" x2="170" y2="65"/><line x1="0" y1="80" x2="170" y2="80"/><line x1="0" y1="95" x2="170" y2="95"/>
-      <line x1="0" y1="110" x2="170" y2="110"/><line x1="0" y1="125" x2="170" y2="125"/><line x1="0" y1="140" x2="170" y2="140"/>
-    </g>
-    <!-- stylized murdoc face (hologram) -->
-    <g filter="url(#glowg)" stroke="#58ffb0" fill="none" stroke-width="1.8">
-      <ellipse cx="85" cy="92" rx="34" ry="40" fill="#071a12" fill-opacity="0.8"/>
-      <path d="M58 72 L72 66 L85 70 L98 66 L112 72" /> <!-- brow ridge -->
-      <path d="M68 84 L78 82 L80 86 L70 88 Z" fill="#00ff8a" fill-opacity="0.7"/> <!-- left eye -->
-      <path d="M102 84 L92 82 L90 86 L100 88 Z" fill="#00ff8a" fill-opacity="0.7"/> <!-- right eye -->
-      <path d="M85 86 L80 104 L85 108 L90 104 Z" /> <!-- nose -->
-      <path d="M72 118 Q85 126 98 118" /> <!-- mouth -->
-      <path d="M72 118 L68 115 M98 118 L102 115" /> <!-- mouth corners -->
-      <path d="M60 60 L55 45 M75 58 L72 40 M85 55 L85 36 M95 58 L98 40 M110 60 L115 45" stroke-width="1.4"/> <!-- hair spikes -->
-      <path d="M58 102 L50 108 M112 102 L120 108" opacity="0.7"/> <!-- jaw -->
-    </g>
-    <!-- hologram bars -->
-    <rect x="20" y="132" width="130" height="18" fill="#001a10" fill-opacity="0.8"/>
-    <text x="85" y="145" text-anchor="middle" font-size="10" fill="#00ff8a" font-family="monospace" filter="url(#glowg)">MURDOC // BASSIST</text>
-  </g>
-  <!-- corner ticks -->
-  <g stroke="#00ff8a" stroke-width="1.5" fill="none">
-    <path d="M16 55 L8 55 L8 40 L16 40"/><path d="M154 55 L162 55 L162 40 L154 40"/>
-    <path d="M16 105 L8 105 L8 120 L16 120"/><path d="M154 105 L162 105 L162 120 L154 120"/>
+    <text x="85" y="96" text-anchor="middle" font-size="42" fill="#00ff8a" font-family="monospace">M</text>
   </g>
 </svg>
 """
@@ -75,10 +90,12 @@ def esc(s: str) -> str:
 def build_hud_header(state: str = "IDLE") -> str:
     state = state.upper()
     col = "#00ff8a" if state == "ONLINE" else "#19c9a0" if state == "THINKING" else "#7fffd4"
+    led = f"<img class='status-led' src='{ICON_LED}' alt=''/>" if ICON_LED else "<span class='panel-led'></span>"
+    bg = f" style=\"background-image: linear-gradient(180deg, rgba(0,255,138,0.10), rgba(2,10,8,0.75)), url('{BG_HEADER}'); background-size: cover; background-position: center;\"" if BG_HEADER else ""
     return f"""
-<div class="hud-header">
+<div class="hud-header"{bg}>
   <div class="hud-header-left">
-    <div class="hud-brand">KONG STUDIOS // TACTICAL COMMS TERMINAL</div>
+    <div class="hud-brand">{led} KONG STUDIOS // TACTICAL COMMS TERMINAL</div>
     <div class="hud-title">MURDOC NICCALS <span class="hud-title-dim">AI CHARACTER INTERFACE</span></div>
     <div class="hud-sub">GORILLAZ OPS CHANNEL • TOXIC GREEN NODE • CHILD-SAFE MODE: ACTIVE</div>
   </div>
@@ -96,6 +113,8 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     body = esc(thought) if thought else "รอคำถามจากลูกน้อง... กดส่งมาได้เลย"
     glitch_class = "glitch active-glitch" if active else "glitch"
     pulse = "pulse-on" if active else ""
+    bg = f" style=\"background-image: linear-gradient(180deg, rgba(2,10,8,0.78), rgba(2,10,8,0.88)), url('{BG_THOUGHT}'); background-size: cover; background-position: center;\"" if BG_THOUGHT else ""
+    overlay = f"<img class='thought-glitch-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if (active and GLITCH_OVERLAY) else ""
     return f"""
 <div class="panel hud-panel {pulse}">
   <div class="panel-head">
@@ -103,8 +122,9 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     <span class="panel-title">{status}</span>
     <span class="panel-code">CH-02</span>
   </div>
-  <div class="thought-body {glitch_class}">
+  <div class="thought-body {glitch_class}"{bg}>
     <span class="prompt-sign">&gt;_</span> {body}
+    {overlay}
   </div>
   <div class="panel-foot">signal: green // encrypt: off // ego: 110%</div>
 </div>
@@ -115,21 +135,43 @@ def build_avatar_html(state: str = "idle") -> str:
     if state == "thinking":
         mood = "กำลังคิด... อย่ารบกวน"
         anim = "anim-shake"
-        extra = "<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
+        extra = f"<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "◉_◉"
         tag = "PROCESSING"
+        portrait = AVATAR_THINKING_IMG or AVATAR_IDLE_IMG
+        overlay = f"<img class='avatar-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if GLITCH_OVERLAY else ""
     elif state == "talking":
         mood = "Murdoc กำลังบ่น (ช่วยอยู่)"
         anim = "anim-bob"
         extra = "<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "ò_ó"
         tag = "TRANSMITTING"
+        portrait = AVATAR_TALKING_IMG or AVATAR_IDLE_IMG
+        overlay = ""
     else:
         mood = "พร้อมทำเพลง (มั้ง)"
         anim = "anim-float"
         extra = "<div class='eq dim'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "¬_¬"
         tag = "STANDBY"
+        portrait = AVATAR_IDLE_IMG
+        overlay = ""
+
+    if portrait:
+        frame_img = f"<img class='avatar-frame-img' src='{AVATAR_FRAME}' alt=''/>" if AVATAR_FRAME else ""
+        scan = f"<img class='avatar-scanlines' src='{SCANLINES}' alt=''/>" if SCANLINES else ""
+        portrait_html = f"""
+    <div class="avatar-portrait-wrap {anim}">
+      {frame_img}
+      <img class="avatar-portrait" src="{portrait}" alt="Murdoc portrait"/>
+      {scan}
+      {overlay}
+    </div>"""
+    else:
+        portrait_html = f"""<div class="avatar-frame {anim}">{AVATAR_SVG_FALLBACK}</div>"""
+
+    waveform = f"<img class='waveform-bar' src='{WAVEFORM}' alt=''/>" if WAVEFORM else extra
+    logo = f"<img class='avatar-logo' src='{ICON_LOGO}' alt='logo'/>" if ICON_LOGO else ""
 
     return f"""
 <div class="panel hud-panel avatar-card">
@@ -139,14 +181,14 @@ def build_avatar_html(state: str = "idle") -> str:
     <span class="panel-code">{tag}</span>
   </div>
   <div class="avatar-body">
-    <div class="avatar-frame {anim}">{AVATAR_SVG}</div>
+    {portrait_html}
     <div class="face-readout">
-      <div class="face-name">MURDOC NICCALS</div>
+      <div class="face-name">MURDOC NICCALS {logo}</div>
       <div class="face-eyes">{eye}</div>
       <div class="face-role">BASS / BAD ATTITUDE / REAL ADVICE</div>
     </div>
     <div class="mood-line"><span class="mood-dot"></span>{mood}</div>
-    {extra}
+    {waveform}
     <div class="avatar-meta">
       <div><span class="mk">CLASS</span> BASSIST-AI</div>
       <div><span class="mk">MOOD</span> TOXIC GREEN</div>
@@ -156,7 +198,7 @@ def build_avatar_html(state: str = "idle") -> str:
 </div>
 """
 
-CSS = r"""
+CSS_TEMPLATE = r"""
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
 
 :root {
@@ -186,7 +228,8 @@ body, .gradio-container {
     radial-gradient(ellipse 60% 35% at 50% -5%, rgba(120,255,210,0.18), transparent 60%),
     radial-gradient(ellipse 40% 30% at 15% 20%, rgba(0,255,138,0.10), transparent 60%),
     radial-gradient(ellipse 40% 30% at 85% 75%, rgba(25,201,160,0.10), transparent 60%),
-    linear-gradient(180deg, #0a1412 0%, #050b0a 45%, #020605 100%);
+    linear-gradient(180deg, rgba(10,20,18,0.72) 0%, rgba(5,11,10,0.82) 45%, rgba(2,6,5,0.92) 100%),
+    url('__BG_MAIN__') center/cover no-repeat;
   pointer-events: none; z-index: 0;
 }
 .gradio-container::after {
@@ -295,6 +338,17 @@ footer { display: none !important; }
 .avatar-body { padding: 16px; text-align: center; }
 .avatar-frame { display:flex; justify-content:center; align-items:center; margin: 6px auto 10px auto; }
 .avatar-frame svg { max-width: 100%; height: auto; filter: drop-shadow(0 0 10px rgba(0,255,138,0.25)); }
+.avatar-portrait-wrap { position: relative; width: min(100%, 320px); margin: 6px auto 10px auto; }
+.avatar-portrait { width: 100%; height: auto; display:block; position: relative; z-index: 2; filter: drop-shadow(0 0 12px rgba(0,255,138,0.35)); }
+.avatar-frame-img { position:absolute; inset: -4% -4% -4% -4%; width:108%; height:108%; object-fit: contain; z-index: 4; pointer-events:none; }
+.avatar-scanlines { position:absolute; inset: 2% 6%; width:88%; height:96%; object-fit: cover; z-index: 5; opacity: 0.28; mix-blend-mode: screen; pointer-events:none; animation: scanMove 6s linear infinite; }
+.avatar-overlay { position:absolute; inset: 0; width:100%; height:100%; object-fit: cover; z-index: 6; opacity: 0.35; mix-blend-mode: screen; pointer-events:none; }
+@keyframes scanMove { 0% { transform: translateY(-2%);} 100% { transform: translateY(2%);} }
+.waveform-bar { width: 100%; max-width: 320px; height: 38px; object-fit: cover; margin-top: 10px; opacity: 0.9; filter: drop-shadow(0 0 6px rgba(0,255,138,0.5)); border: 1px solid rgba(0,255,138,0.2); background:#020a08; }
+.avatar-logo { width: 28px; height: 28px; vertical-align: middle; margin-left: 8px; filter: drop-shadow(0 0 6px rgba(0,255,138,0.7)); }
+.status-led { width: 14px; height: 14px; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 0 6px rgba(0,255,138,0.9)); }
+.thought-glitch-overlay { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0.18; mix-blend-mode:screen; pointer-events:none; }
+.thought-body { position: relative; overflow: hidden; }
 .anim-float { animation: floaty 3.2s ease-in-out infinite; }
 .anim-bob { animation: bob 0.7s ease-in-out infinite; }
 .anim-shake { animation: shake 0.18s linear infinite; }
@@ -352,7 +406,7 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
 /* chat */
 #chatbot {
   border: 1px solid rgba(0,255,138,0.25) !important;
-  background: rgba(1, 8, 7, 0.85) !important;
+  background: linear-gradient(180deg, rgba(1,8,7,0.84), rgba(1,8,7,0.9)), url('__BG_CHAT__') center/cover no-repeat !important;
   min-height: 430px;
   border-radius: 0 !important;
 }
@@ -367,8 +421,28 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
 .status-box textarea { font-size: 12px !important; color: #9edfc6 !important; }
 
 /* make buttons in row look like panel controls */
-#send-btn { min-width: 160px; }
+#send-btn { min-width: 180px; }
+.ctrl-btn::before {
+  content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 8px;
+  vertical-align: middle; background-size: contain; background-repeat: no-repeat; background-position: center;
+  filter: drop-shadow(0 0 4px rgba(0,255,138,0.7));
+}
+#send-btn::before { background-image: url('__ICON_TX__'); }
+#regen-btn::before { background-image: url('__ICON_REGEN__'); }
+#purge-btn::before { background-image: url('__ICON_PURGE__'); }
 """
+
+def _build_css() -> str:
+    css = CSS_TEMPLATE
+    css = css.replace("__BG_MAIN__", BG_MAIN or "")
+    css = css.replace("__BG_CHAT__", BG_CHAT or "")
+    css = css.replace("__ICON_TX__", ICON_TRANSMIT or "")
+    css = css.replace("__ICON_REGEN__", ICON_REGEN or "")
+    css = css.replace("__ICON_PURGE__", ICON_PURGE or "")
+    return css
+
+CSS = _build_css()
+
 
 
 def load_status() -> str:
@@ -483,8 +557,8 @@ with gr.Blocks(title="MURDOC // KONG STUDIOS TERMINAL", theme=gr.themes.Base(), 
             gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">CONTROL PANEL // TRANSPORT</span><span class="panel-code">CTRL</span></div></div>""")
             with gr.Row():
                 send = gr.Button("▶ TRANSMIT", variant="primary", elem_id="send-btn", elem_classes=["ctrl-btn", "primary-ctrl"])
-                regen = gr.Button("⟳ REGEN", elem_classes=["ctrl-btn"])
-                clear = gr.Button("⏹ PURGE", elem_classes=["ctrl-btn", "danger-ctrl"])
+                regen = gr.Button("⟳ REGEN", elem_id="regen-btn", elem_classes=["ctrl-btn"])
+                clear = gr.Button("⏹ PURGE", elem_id="purge-btn", elem_classes=["ctrl-btn", "danger-ctrl"])
 
     with gr.Row():
         with gr.Column(scale=5):
