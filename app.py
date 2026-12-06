@@ -250,7 +250,7 @@ def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
       <img class="user-avatar" src="{USER_AVATAR}" alt="{esc(USER_NAME)}"/>
       <div class="user-meta">
         <div class="user-name">{esc(USER_NAME)}</div>
-        <div class="user-role">studio guest</div>
+        <div class="user-role">you</div>
       </div>
     </div>"""
 
