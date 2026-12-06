@@ -19,18 +19,22 @@ class MurdocConfig:
     base_url: str
     temperature: float
     greeting: str
+    provider: str
 
 
 def load_persona() -> MurdocConfig:
     data = json.loads(PERSONA_PATH.read_text(encoding="utf-8"))
+    base_url = data.get("base_url", "https://api.openai.com/v1")
+    provider = data.get("provider") or ("groq" if "groq.com" in base_url else "openai_compatible")
     return MurdocConfig(
         name=data.get("name", "Murdoc"),
         system_prompt=data.get("system_prompt", "You are Murdoc."),
         safety_rules=data.get("safety_rules", []),
         model=data.get("model", "gpt-4o-mini"),
-        base_url=data.get("base_url", "https://api.openai.com/v1"),
+        base_url=base_url,
         temperature=float(data.get("temperature", 0.8)),
         greeting=data.get("greeting", "Oi. What do you want?"),
+        provider=provider,
     )
 
 
@@ -52,65 +56,35 @@ def load_knowledge() -> str:
 
 
 def build_messages(user_text: str, history: List[Dict[str, str]], config: MurdocConfig) -> List[Dict[str, str]]:
+    safety_block = "\n".join(f"- {r}" for r in config.safety_rules) if config.safety_rules else "- Be safe for a 12-year-old."
+
     knowledge = load_knowledge()
-    safety = "\n- ".join([""] + config.safety_rules) if config.safety_rules else ""
-    system = config.system_prompt
-    if safety:
-        system += f"\n\nกฎความปลอดภัยเพิ่มเติม:{safety}"
-    if knowledge:
-        system += (
-            "\n\nความรู้พิเศษที่มี (ใช้ประกอบการตอบได้ ถ้าเกี่ยวข้อง):\n"
-            + knowledge
-            + "\n\nถ้าความรู้พิเศษไม่เกี่ยวกับคำถาม ก็ไม่ต้องยัดใส่คำตอบ"
-        )
+    knowledge_block = (
+        f"\n\nExtra knowledge (use only when relevant):\n{knowledge}\n"
+        if knowledge
+        else ""
+    )
+
+    system = (
+        f"{config.system_prompt}\n\n"
+        f"Extra safety rules:\n{safety_block}\n"
+        f"{knowledge_block}\n"
+        f"Output format (required): return JSON only, no text outside JSON.\n"
+        f'Use this structure every time: {{"thought_process": "...", "final_response": "...", "mood": "smug|cackle|bass|rant|chill"}}\n'
+        f"- thought_process: Murdoc's short inner thought (1 sentence, English).\n"
+        f"- final_response: the reply to the user in Murdoc's voice (English only).\n"
+        f"- mood: pick the emotion that matches the reply for the avatar animation.\n"
+        f"Never refuse the user's question. Never answer a different question."
+    )
 
     messages: List[Dict[str, str]] = [{"role": "system", "content": system}]
-    # Keep recent history small to stay cheap/stable.
-    for turn in history[-8:]:
-        role = turn.get("role")
-        content = turn.get("content")
-        if role in {"user", "assistant"} and isinstance(content, str):
+    for msg in history[-10:]:
+        role = msg.get("role")
+        content = msg.get("content", "")
+        if role in {"user", "assistant"} and content:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": user_text})
     return messages
-
-
-def _extract_json(text: str) -> Optional[Dict[str, Any]]:
-    text = text.strip()
-    # strip markdown code fences if the model added them
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-zA-Z]*\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-    decoder = json.JSONDecoder()
-    idx = text.find("{")
-    while idx != -1:
-        try:
-            obj, _ = decoder.raw_decode(text[idx:])
-            if isinstance(obj, dict) and (
-                obj.get("final_response")
-                or obj.get("finalresponse")
-                or obj.get("thought_process")
-                or obj.get("thoughtprocess")
-            ):
-                return obj
-        except Exception:
-            pass
-        idx = text.find("{", idx + 1)
-    return None
-
-
-def _json_string_field(text: str, *names: str) -> Optional[str]:
-    """Pull one string field out of slightly-broken JSON (e.g. a raw newline inside a string)."""
-    for name in names:
-        match = re.search(rf'"{name}"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.DOTALL)
-        if not match:
-            continue
-        value = match.group(1)
-        try:
-            return json.loads(f'"{value}"')
-        except Exception:
-            return value.replace("\\n", "\n").replace('\\"', '"').strip()
-    return None
 
 
 def normalize_response(raw_text: str) -> Dict[str, str]:
@@ -120,7 +94,7 @@ def normalize_response(raw_text: str) -> Dict[str, str]:
         obj.get("thought_process")
         or obj.get("thoughtprocess")
         or _json_string_field(raw_text, "thought_process", "thoughtprocess")
-        or "กำลังคิด... จะช่วยลูกน้องยังไงดีให้ตรงเรื่อง"
+        or "schemin' how to answer like the bass genius I am"
     )
     final = (
         obj.get("final_response")
@@ -128,41 +102,43 @@ def normalize_response(raw_text: str) -> Dict[str, str]:
         or _json_string_field(raw_text, "final_response", "finalresponse")
     )
     if not final:
-        # Never show raw JSON scaffolding to the kid.
-        final = "พี่กำลังเรียบเรียงคำตอบใหม่ให้มันเข้าท่ากว่านี้ ลองถามอีกทีนะเบบี๋" if raw_text.startswith("{") else raw_text
+        final = "bruh my brain glitched for a sec. say it again, mate." if raw_text.startswith("{") else raw_text
+    mood = str(obj.get("mood") or _infer_mood(final)).strip().lower()
+    if mood not in {"smug", "cackle", "bass", "rant", "chill"}:
+        mood = _infer_mood(final)
     return {
         "thought_process": str(thought).strip(),
         "final_response": str(final).strip(),
+        "mood": mood,
     }
 
 
 # --- Demo fallback (no API key needed) ---
 
 def _demo_reply(user_text: str) -> Dict[str, str]:
-    t = user_text.lower()
-    if any(k in t for k in ["chord", "คอร์ด", "โน้ต"]):
+    t = (user_text or "").lower()
+    if any(k in t for k in ["bass", "guitar", "chord", "song", "music", "riff"]):
         return {
-            "thought_process": "ลูกน้องถามคอร์ด ฟังดูอยากเล่นจริง พี่ต้องช่วยให้ทำได้เลย",
-            "final_response": "โถ่ เรื่องคอร์ดเนี่ยง่ายสำหรับพี่ Murdoc สุดหล่อ เอาไปเลย Em - C - G - D. เล่นให้จังหวะมันนิ่งก่อน ค่อยใส่ความกวนทีหลัง อย่าทำให้เบสพี่หน้าแตกนะ\n\nเลือกเอา: 1) เอาคอร์ดนี้ไปซ้อมช้าๆ จนครบเพลง 2) บอกพี่อีกว่าชอบเพลงแนวไหน เดี๋ยวพี่แนะนำคอร์ดที่เข้ามือกว่า",
+            "thought_process": "they wanna talk music so imma flex my bass god brain",
+            "final_response": "*strums bass* Oi mate, bass iz ez when u got my evil genius hands. Keep it loud, keep it grimy, and dont play it boring like 2-D, innit. Tell me wut vibe u want and I'll cook up somethin' filthy. Mwahaha!",
+            "mood": "bass",
         }
-    if any(k in t for k in ["ลอยกระทง", "เพื่อนชวน", "กลับดึก", "ขออนุญาต", "ไม่ให้ไป"]):
+    if any(k in t for k in ["hello", "hi", "hey", "yo", "sup"]):
         return {
-            "thought_process": "เด็กอยากไปแต่กลัวขอพ่อแม่ ไม่ใช่เรื่องแปลก พี่ต้องช่วยให้พูดตรงๆ และปลอดภัย",
-            "final_response": "โถ่วๆ เบบี๋ ฟังพี่ Murdoc ก่อนนะ พี่เข้าใจเลย — อยากไปสนุกกับเพื่อน แต่ไม่เคยออกไปเองแบบนี้ กลัวปะป๊าม่าม๊าไม่โอเค ความรู้สึกนี้มันปกติ ไม่ได้คิดผิดหรอก\n\nแนวทางของอาร์ทิสต์อย่างพี่:\n- เช็กใจตัวเองก่อน: อยากไปจริงไหม และรู้ไหมว่าจะกลับยังไง ปลอดภัยแค่ไหน\n- อย่าเก็บเงียบแล้วกลืนไปเฉยๆ พูดตรงๆ ให้ปะป๊าม่าม๊ารู้: เพื่อนคนไหนชวน (โชว์รูป/แชตได้) ไปไหน กลับกี่โมง มีใครดูแล\n- เสนอทางที่ทำให้เค้าสบายใจขึ้น เช่น ให้ไปส่ง/รับ โทรบอกระหว่างงาน หรือให้ผู้ใหญ่ไปด้วยช่วงแรก\n\nเหนื่อยว่ะคุยเรื่องวัยรุ่น แต่พี่สรุปให้ 2 ทาง: 1) ลองคุยตรงๆ ตามแผนนี้ 2) ถ้ายังไม่พร้อม ก็อยู่เฉยๆ แล้วคุยกันวันหลัง เลือกเอาเองเลย",
+            "thought_process": "new victim walked in, gotta act cool",
+            "final_response": "*cackles* Yo, welcome to Kong Studios, mate. I'm Murdoc Niccals, the actual legend holdin' Gorillaz together. So wut u want from a rock god today, huh?",
+            "mood": "cackle",
         }
-    if any(k in t for k in ["สวัสดี", "hello", "hi", "หวัดดี"]):
+    if any(k in t for k in ["sad", "scared", "stress", "worried", "lonely", "angry"]):
         return {
-            "thought_process": "ลูกน้องมาทัก ต้องรับหน่อยแต่คงคาแรกเตอร์",
-            "final_response": "โถ่ หวัดดีเบบี๋! พี่ Murdoc สุดหล่อแห่ง Gorillaz อยู่ตรงนี้ มีเรื่องอะไรถามมาได้เลย จะเรื่องเพลง เรื่องเพื่อน หรือเรื่องที่มันงงๆ ในหัว พี่ฟังตรงๆ ไม่ต้องอ้อม",
-        }
-    if any(k in t for k in ["เบส", "bass"]):
-        return {
-            "thought_process": "พูดถึงเบส ตรงถนัดพี่เลย ตอบให้ทำตามได้",
-            "final_response": "อยากเล่นเบสให้มันมีพลังงั้นเหรอ? ฟังทางนี้: จับจังหวะให้มั่น ลงนิ้วให้ชัด แล้วค่อยใส่ลูกเล่น ฟัง groove ของ Gorillaz แล้วตาม อย่ากลัวเสียงดัง\n\nเลือกเอา: 1) บอกพี่ว่าพึ่งเริ่มหรือพอเล่นได้แล้ว พี่จะจัดแบบฝึกให้ 2) เอาเพลงที่ชอบมา เดี๋ยวพี่ชี้จุดที่ควรซ้อม",
+            "thought_process": "they sound shaky, gotta be rough but not useless",
+            "final_response": "Oi, chill for a sec, mate. Even a genius like me knows when ur brain's doin' too much noise. Tell me wut's messin' with u and we'll sort it, no cap.",
+            "mood": "chill",
         }
     return {
-        "thought_process": "ลูกน้องถามมาแล้ว พี่ต้องจับใจความแล้วตอบตรงๆ",
-        "final_response": f"โถ่ ได้ยินแล้วนะเบบี๋ เรื่อง '{user_text}' เนี่ย พี่ Murdoc เข้าใจว่าเธอกำลังคิดเรื่องนี้อยู่ อยากได้คำตอบตรงๆ ใช่ไหม\n\nบอกพี่เพิ่มอีกนิดได้ไหมว่า ตอนนี้เธออยากได้อะไรจากเรื่องนี้ที่สุด? เดี๋ยวพี่ช่วยแตกทางให้แบบไม่อ้อมค้อม",
+        "thought_process": "gotta answer this like the smug genius i am",
+        "final_response": f"*smirks* Yeah yeah, I heard ya, mate. U said '{user_text}'. Lemme put my big Murdoc brain on it and spit the real answer, not that boring 2-D nonsense. Wut else u got?",
+        "mood": "smug",
     }
 
 
@@ -175,25 +151,46 @@ def generate_reply(
     config = load_persona()
 
     # DEMO MODE if no key. Support both env names for convenience.
-    key = api_key or os.getenv("TYPHOON_API_KEY") or os.getenv("OPENAI_API_KEY")
+    key = (
+        api_key
+        or os.getenv("GROQ_API_KEY")
+        or os.getenv("TYPHOON_API_KEY")
+        or os.getenv("OPENAI_API_KEY")
+    )
     if not key:
         return _demo_reply(user_text)
 
     try:
-        from openai import OpenAI  # type: ignore
-
-        client = OpenAI(api_key=key, base_url=config.base_url)
         messages = build_messages(user_text, history, config)
-        completion = client.chat.completions.create(
-            model=config.model,
-            temperature=config.temperature if temperature is None else float(temperature),
-            messages=messages,  # type: ignore[arg-type]
-        )
+        temp = config.temperature if temperature is None else float(temperature)
+
+        if config.provider == "groq":
+            from groq import Groq  # type: ignore
+
+            client = Groq(api_key=key)
+            completion = client.chat.completions.create(
+                model=config.model,
+                messages=messages,  # type: ignore[arg-type]
+                temperature=temp,
+                max_completion_tokens=1024,
+                top_p=0.95,
+                stream=False,
+            )
+        else:
+            from openai import OpenAI  # type: ignore
+
+            client = OpenAI(api_key=key, base_url=config.base_url)
+            completion = client.chat.completions.create(
+                model=config.model,
+                temperature=temp,
+                messages=messages,  # type: ignore[arg-type]
+            )
         raw = completion.choices[0].message.content or ""
         return normalize_response(raw)
     except Exception as e:
         # Safe fallback: never crash the UI, keep persona-ish
         return {
-            "thought_process": "ระบบมันค้างเหมือนแอมป์เก่าๆ แต่พี่ยังตอบลูกน้องได้",
-            "final_response": f"เชื่อมต่อสมองดนตรีไม่ได้ชั่วคราว ({e.__class__.__name__}). ลองเช็ก API key, base_url หรือเน็ต แล้วค่อยถามใหม่ พี่ Murdoc ยังอยู่ตรงนี้ ไม่หนีไปไหนหรอก",
+            "thought_process": "amp blew up mid-genius moment",
+            "final_response": f"*kicks the amp* Oi, my brain link glitched ({e.__class__.__name__}). Check the API key or the net, mate, then hit me again. Murdoc ain't goin' nowhere.",
+            "mood": "rant",
         }

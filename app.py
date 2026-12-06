@@ -45,23 +45,53 @@ def _asset(name: str) -> str:
     return _data_uri(ASSETS_DIR / name)
 
 
+def _asset_first(*names: str) -> str:
+    for name in names:
+        p = ASSETS_DIR / name
+        if p.exists():
+            return _data_uri(p)
+    return ""
+
+
 # Preload assets as data URIs (served inline; keeps deploy self-contained).
 BG_MAIN = _asset("bg_main.jpg")
 BG_HEADER = _asset("bg_header.png")
 BG_THOUGHT = _asset("bg_thought.png")
 BG_CHAT = _asset("bg_chat.png")
-AVATAR_IDLE_IMG = _asset("avatar_idle.png")
-AVATAR_TALKING_IMG = _asset("avatar_talking.png")
-AVATAR_THINKING_IMG = _asset("avatar_thinking.png")
-AVATAR_FRAME = _asset("avatar_frame.png")
-SCANLINES = _asset("anim/scanlines_overlay.png")
-GLITCH_OVERLAY = _asset("anim/glitch_overlay.gif")
-WAVEFORM = _asset("anim/waveform.gif")
+
+FRAME_IDLE = _asset_first("frames/frame_idle.png", "avatar_idle.png")
+FRAME_TALKING = _asset_first("frames/frame_talking.png", "avatar_talking.png")
+FRAME_THINKING = _asset_first("frames/frame_thinking_1.png", "frames/frame_thinking.png", "avatar_thinking.png")
+FRAME_HAPPY = _asset_first("frames/frame_happy.png", "frames/frame_talking.png")
+FRAME_ANGRY = _asset_first("frames/frame_angry.png", "frames/frame_talking.png")
+FRAME_SAD = _asset_first("frames/frame_sad.png", "frames/frame_idle.png")
+FRAME_SURPRISED = _asset_first("frames/frame_surprised.png", "frames/frame_talking.png")
+
+ANIM_IDLE = _asset_first("frames_gif/frame_idle.gif")
+ANIM_TALKING = _asset_first("frames_gif/frame_talking.gif")
+ANIM_THINKING = _asset_first("frames_gif/frame_thinking.gif")
+ANIM_HAPPY = _asset_first("frames_gif/frame_happy.gif")
+ANIM_ANGRY = _asset_first("frames_gif/frame_angry.gif")
+ANIM_SAD = _asset_first("frames_gif/frame_sad.gif")
+ANIM_SURPRISED = _asset_first("frames_gif/frame_surprised.gif")
+
+SMOKE = _asset_first("anim/smoke_sweep.gif")
+GEAR_SPIN = _asset_first("anim/gear_spin.gif")
+GEAR_SPARKS = _asset_first("anim/gear_sparks.gif")
+GLITCH_OVERLAY = _asset_first("anim/glitch_cool.gif", "anim/glitch_overlay.gif")
+WAVEFORM = _asset_first("anim/waveform_cool.gif", "anim/waveform.gif")
+PROGRESS_GEAR = _asset_first("anim/progress_gear.gif")
+
 ICON_TRANSMIT = _asset("icons/btn_transmit.png")
 ICON_REGEN = _asset("icons/btn_regen.png")
 ICON_PURGE = _asset("icons/btn_purge.png")
-ICON_LED = _asset("icons/status_led.png")
-ICON_LOGO = _asset("icons/logo_badge.png")
+ICON_SETTINGS = _asset_first("icons/btn_settings.png")
+ICON_CAMERA = _asset_first("icons/btn_camera.png")
+ICON_MIC = _asset_first("icons/btn_mic.png")
+ICON_GEAR = _asset_first("icons/gear.png", "icons/gear_1.png")
+
+USER_AVATAR = _asset_first("user_avatar.png", "user_avatar_1.png")
+USER_NAME = "Tung Tung"
 
 
 AVATAR_SVG_FALLBACK = r"""
@@ -89,111 +119,162 @@ def esc(s: str) -> str:
 
 def build_hud_header(state: str = "IDLE") -> str:
     state = state.upper()
-    col = "#00ff8a" if state == "ONLINE" else "#19c9a0" if state == "THINKING" else "#7fffd4"
-    led = f"<img class='status-led' src='{ICON_LED}' alt=''/>" if ICON_LED else "<span class='panel-led'></span>"
-    bg = f" style=\"background-image: linear-gradient(180deg, rgba(0,255,138,0.10), rgba(2,10,8,0.75)), url('{BG_HEADER}'); background-size: cover; background-position: center;\"" if BG_HEADER else ""
+    col = "#7bff6a" if state == "ONLINE" else "#ffd36a" if state == "THINKING" else "#c8ffd0"
+    gear = f"<img class='status-led spin-slow' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else "<span class='panel-led'></span>"
+    bg = f" style=\"background-image: linear-gradient(180deg, rgba(32,70,28,0.42), rgba(10,14,8,0.82)), url('{BG_HEADER}'); background-size: cover; background-position: center;\"" if BG_HEADER else ""
     return f"""
 <div class="hud-header"{bg}>
   <div class="hud-header-left">
-    <div class="hud-brand">{led} KONG STUDIOS // TACTICAL COMMS TERMINAL</div>
-    <div class="hud-title">MURDOC NICCALS <span class="hud-title-dim">AI CHARACTER INTERFACE</span></div>
-    <div class="hud-sub">GORILLAZ OPS CHANNEL • TOXIC GREEN NODE • CHILD-SAFE MODE: ACTIVE</div>
+    <div class="hud-brand">{gear} KONG FACTORY // GREEN ROOM</div>
+    <div class="hud-title">MURDOC NICCALS <span class="hud-title-dim">x {esc(USER_NAME)}</span></div>
+    <div class="hud-sub">GRIMEY STUDIO COMMS • KEEP IT LOUD • KEEP IT GREEN</div>
   </div>
   <div class="hud-header-right">
     <div class="hud-stat"><span class="k">SYS</span><span class="v online">ONLINE</span></div>
     <div class="hud-stat"><span class="k">STATE</span><span class="v" style="color:{col}">{state}</span></div>
-    <div class="hud-stat"><span class="k">LINK</span><span class="v">TYPHOON/API</span></div>
+    <div class="hud-stat"><span class="k">USER</span><span class="v">{esc(USER_NAME).upper()}</span></div>
   </div>
 </div>
 """
 
 
 def build_thought_html(thought: str, active: bool = False) -> str:
-    status = "INCOMING TRANSMISSION // DECODING..." if active else "THOUGHT MONITOR // LAST SIGNAL"
-    body = esc(thought) if thought else "รอคำถามจากลูกน้อง... กดส่งมาได้เลย"
+    status = "murdoc's brain // cookin'..." if active else "murdoc's brain // last thought"
+    body = esc(thought) if thought else "waitin' for Tung Tung to say somethin'..."
     glitch_class = "glitch active-glitch" if active else "glitch"
     pulse = "pulse-on" if active else ""
-    bg = f" style=\"background-image: linear-gradient(180deg, rgba(2,10,8,0.78), rgba(2,10,8,0.88)), url('{BG_THOUGHT}'); background-size: cover; background-position: center;\"" if BG_THOUGHT else ""
+    bg = f" style=\"background-image: linear-gradient(180deg, rgba(16,24,10,0.74), rgba(8,12,6,0.9)), url('{BG_THOUGHT}'); background-size: cover; background-position: center;\"" if BG_THOUGHT else ""
     overlay = f"<img class='thought-glitch-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if (active and GLITCH_OVERLAY) else ""
+    smoke = f"<img class='thought-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
+    gear = f"<img class='thought-gear' src='{GEAR_SPIN}' alt=''/>" if GEAR_SPIN else ""
     return f"""
 <div class="panel hud-panel {pulse}">
   <div class="panel-head">
     <span class="panel-led"></span>
     <span class="panel-title">{status}</span>
-    <span class="panel-code">CH-02</span>
+    <span class="panel-code">brain</span>
   </div>
   <div class="thought-body {glitch_class}"{bg}>
     <span class="prompt-sign">&gt;_</span> {body}
-    {overlay}
+    {overlay}{smoke}{gear}
   </div>
-  <div class="panel-foot">signal: green // encrypt: off // ego: 110%</div>
+  <div class="panel-foot">signal: dirty green // ego: max // manners: none</div>
 </div>
 """
 
 
-def build_avatar_html(state: str = "idle") -> str:
+def _pick_portrait(state: str, mood: str) -> tuple[str, str]:
+    # returns (portrait, overlay_anim)
     if state == "thinking":
-        mood = "กำลังคิด... อย่ารบกวน"
+        return (ANIM_THINKING or FRAME_THINKING or FRAME_IDLE, "")
+    if state != "talking":
+        return (ANIM_IDLE or FRAME_IDLE, "")
+    mood = (mood or "smug").lower()
+    mapping = {
+        "cackle": (ANIM_HAPPY or ANIM_TALKING or FRAME_HAPPY or FRAME_TALKING, GLITCH_OVERLAY),
+        "bass": (ANIM_TALKING or FRAME_TALKING, ""),
+        "rant": (ANIM_ANGRY or ANIM_TALKING or FRAME_ANGRY or FRAME_TALKING, GLITCH_OVERLAY),
+        "chill": (ANIM_SAD or ANIM_IDLE or FRAME_SAD or FRAME_IDLE, ""),
+        "smug": (ANIM_TALKING or FRAME_TALKING, ""),
+        "surprised": (ANIM_SURPRISED or FRAME_SURPRISED, ""),
+        "happy": (ANIM_HAPPY or FRAME_HAPPY, ""),
+    }
+    portrait, overlay = mapping.get(mood, (ANIM_TALKING or FRAME_TALKING, ""))
+    return portrait or FRAME_IDLE, overlay
+
+
+def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
+    mood = (mood or "smug").lower()
+    mood_label = {
+        "smug": "smug",
+        "cackle": "chaotic",
+        "bass": "bass mode",
+        "rant": "rantin'",
+        "chill": "chill",
+        "happy": "hyped",
+        "surprised": "shook",
+    }.get(mood, "smug")
+
+    portrait, mood_overlay = _pick_portrait(state, mood)
+
+    if state == "thinking":
+        status = "cookin' a genius answer..."
         anim = "anim-shake"
         extra = f"<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "◉_◉"
-        tag = "PROCESSING"
-        portrait = AVATAR_THINKING_IMG or AVATAR_IDLE_IMG
+        tag = "THINKING"
         overlay = f"<img class='avatar-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if GLITCH_OVERLAY else ""
     elif state == "talking":
-        mood = "Murdoc กำลังบ่น (ช่วยอยู่)"
-        anim = "anim-bob"
+        status = {
+            "cackle": "laughin' like a menace",
+            "bass": "strummin' filthy bass",
+            "rant": "yellin' at the room",
+            "chill": "talkin' (weirdly chill)",
+            "smug": "talkin' big, obviously",
+            "happy": "feelin' himself",
+            "surprised": "wait, wut?!",
+        }.get(mood, "talkin' big, obviously")
+        anim = "anim-bob" if mood not in {"rant", "cackle"} else "anim-shake"
         extra = "<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
-        eye = "ò_ó"
-        tag = "TRANSMITTING"
-        portrait = AVATAR_TALKING_IMG or AVATAR_IDLE_IMG
-        overlay = ""
+        eye = {"cackle":"^o^","bass":"ò_ó","rant":">_<","chill":"-_-","smug":"¬_¬","happy":"^_^","surprised":"O_O"}.get(mood, "ò_ó")
+        tag = mood.upper()
+        overlay = f"<img class='avatar-overlay mood-glitch' src='{mood_overlay}' alt=''/>" if mood_overlay else ""
     else:
-        mood = "พร้อมทำเพลง (มั้ง)"
+        status = "waitin' for u to say somethin' cool"
         anim = "anim-float"
         extra = "<div class='eq dim'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "¬_¬"
         tag = "STANDBY"
-        portrait = AVATAR_IDLE_IMG
         overlay = ""
 
     if portrait:
-        frame_img = f"<img class='avatar-frame-img' src='{AVATAR_FRAME}' alt=''/>" if AVATAR_FRAME else ""
-        scan = f"<img class='avatar-scanlines' src='{SCANLINES}' alt=''/>" if SCANLINES else ""
+        smoke = f"<img class='avatar-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
+        spark = f"<img class='avatar-spark' src='{GEAR_SPARKS}' alt=''/>" if (GEAR_SPARKS and state == 'talking' and mood in {'cackle','rant','bass'}) else ""
         portrait_html = f"""
     <div class="avatar-portrait-wrap {anim}">
-      {frame_img}
-      <img class="avatar-portrait" src="{portrait}" alt="Murdoc portrait"/>
-      {scan}
+      <img class="avatar-portrait" src="{portrait}" alt="Murdoc"/>
       {overlay}
+      {smoke}
+      {spark}
     </div>"""
     else:
         portrait_html = f"""<div class="avatar-frame {anim}">{AVATAR_SVG_FALLBACK}</div>"""
 
     waveform = f"<img class='waveform-bar' src='{WAVEFORM}' alt=''/>" if WAVEFORM else extra
-    logo = f"<img class='avatar-logo' src='{ICON_LOGO}' alt='logo'/>" if ICON_LOGO else ""
+    gear = f"<img class='avatar-logo spin-slow' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else ""
+
+    user_chip = ""
+    if USER_AVATAR:
+        user_chip = f"""
+    <div class="user-chip">
+      <img class="user-avatar" src="{USER_AVATAR}" alt="{esc(USER_NAME)}"/>
+      <div class="user-meta">
+        <div class="user-name">{esc(USER_NAME)}</div>
+        <div class="user-role">studio guest</div>
+      </div>
+    </div>"""
 
     return f"""
-<div class="panel hud-panel avatar-card">
+<div class="panel hud-panel avatar-card mood-{mood} state-{state}">
   <div class="panel-head">
     <span class="panel-led"></span>
-    <span class="panel-title">AVATAR // LIVE PORTRAIT</span>
+    <span class="panel-title">murdoc // live</span>
     <span class="panel-code">{tag}</span>
   </div>
   <div class="avatar-body">
     {portrait_html}
     <div class="face-readout">
-      <div class="face-name">MURDOC NICCALS {logo}</div>
+      <div class="face-name">MURDOC NICCALS {gear}</div>
       <div class="face-eyes">{eye}</div>
-      <div class="face-role">BASS / BAD ATTITUDE / REAL ADVICE</div>
+      <div class="face-role">bass goblin / self-made genius</div>
     </div>
-    <div class="mood-line"><span class="mood-dot"></span>{mood}</div>
+    <div class="mood-line"><span class="mood-dot"></span>{status}</div>
     {waveform}
     <div class="avatar-meta">
-      <div><span class="mk">CLASS</span> BASSIST-AI</div>
-      <div><span class="mk">MOOD</span> TOXIC GREEN</div>
-      <div><span class="mk">VOICE</span> RUDE/HELPFUL</div>
+      <div><span class="mk">mood</span> {mood_label}</div>
+      <div><span class="mk">vibe</span> grimy green factory</div>
     </div>
+    {user_chip}
   </div>
 </div>
 """
@@ -202,20 +283,20 @@ CSS_TEMPLATE = r"""
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
 
 :root {
-  --toxic: #00ff8a;
-  --teal: #19c9a0;
-  --teal2: #0ea57f;
-  --dim: #7fffd4;
-  --bg: #050b0a;
-  --panel: rgba(5, 16, 14, 0.86);
-  --line: rgba(0,255,138,0.35);
-  --line2: rgba(25,201,160,0.25);
-  --danger: #ff5e7a;
+  --toxic: #7bff6a;
+  --teal: #9adf7a;
+  --teal2: #6fb85a;
+  --dim: #c8ffd0;
+  --bg: #0b1008;
+  --panel: rgba(18, 24, 14, 0.90);
+  --line: rgba(123,255,106,0.35);
+  --line2: rgba(120,160,90,0.25);
+  --danger: #ff6a5e;
 }
 
 body, .gradio-container {
-  background: #050b0a !important;
-  color: #c9ffe8 !important;
+  background: #0b1008 !important;
+  color: #e6ffd8 !important;
   font-family: 'Share Tech Mono', monospace !important;
   margin: 0;
 }
@@ -225,11 +306,12 @@ body, .gradio-container {
   content: "";
   position: fixed; inset: 0;
   background:
-    radial-gradient(ellipse 60% 35% at 50% -5%, rgba(120,255,210,0.18), transparent 60%),
-    radial-gradient(ellipse 40% 30% at 15% 20%, rgba(0,255,138,0.10), transparent 60%),
-    radial-gradient(ellipse 40% 30% at 85% 75%, rgba(25,201,160,0.10), transparent 60%),
-    linear-gradient(180deg, rgba(10,20,18,0.72) 0%, rgba(5,11,10,0.82) 45%, rgba(2,6,5,0.92) 100%),
+    radial-gradient(ellipse 60% 35% at 50% -5%, rgba(160,255,120,0.12), transparent 60%),
+    radial-gradient(ellipse 40% 30% at 15% 20%, rgba(123,255,106,0.08), transparent 60%),
+    radial-gradient(ellipse 40% 30% at 85% 75%, rgba(120,160,90,0.10), transparent 60%),
+    linear-gradient(180deg, rgba(18,24,14,0.60) 0%, rgba(10,14,8,0.78) 45%, rgba(6,8,5,0.92) 100%),
     url('__BG_MAIN__') center/cover no-repeat;
+  filter: saturate(0.85) contrast(1.05);
   pointer-events: none; z-index: 0;
 }
 .gradio-container::after {
@@ -339,7 +421,17 @@ footer { display: none !important; }
 .avatar-frame { display:flex; justify-content:center; align-items:center; margin: 6px auto 10px auto; }
 .avatar-frame svg { max-width: 100%; height: auto; filter: drop-shadow(0 0 10px rgba(0,255,138,0.25)); }
 .avatar-portrait-wrap { position: relative; width: min(100%, 320px); margin: 6px auto 10px auto; }
-.avatar-portrait { width: 100%; height: auto; display:block; position: relative; z-index: 2; filter: drop-shadow(0 0 12px rgba(0,255,138,0.35)); }
+.avatar-portrait { width: 100%; height: auto; display:block; position: relative; z-index: 2; filter: drop-shadow(0 0 12px rgba(123,255,106,0.35)); }
+.user-chip { display:flex; align-items:center; gap:10px; margin-top:14px; padding:10px 10px; border:1px solid rgba(123,255,106,0.22); background: rgba(0,0,0,0.28); }
+.user-avatar { width:44px; height:44px; border-radius:6px; object-fit:cover; border:1px solid rgba(123,255,106,0.45); box-shadow:0 0 10px rgba(123,255,106,0.2); }
+.user-name { font-family:'Orbitron',sans-serif; font-size:13px; color:var(--toxic); letter-spacing:1px; }
+.user-role { font-size:10px; color:#9bbd8a; letter-spacing:1px; margin-top:2px; text-transform:lowercase; }
+.avatar-smoke { position:absolute; left:0; bottom:-10px; width:100%; height:60%; object-fit:cover; opacity:0.28; mix-blend-mode:screen; pointer-events:none; z-index:4; }
+.avatar-spark { position:absolute; right:2%; bottom:6%; width:40%; height:40%; object-fit:contain; opacity:0.7; mix-blend-mode:screen; pointer-events:none; z-index:5; }
+.thought-smoke { position:absolute; left:0; bottom:0; width:100%; height:70%; object-fit:cover; opacity:0.18; mix-blend-mode:screen; pointer-events:none; }
+.thought-gear { position:absolute; right:10px; bottom:8px; width:54px; height:54px; object-fit:contain; opacity:0.45; pointer-events:none; animation: spin 6s linear infinite; }
+.spin-slow { animation: spin 8s linear infinite; display:inline-block; }
+@keyframes spin { from{ transform: rotate(0deg);} to{ transform: rotate(360deg);} }
 .avatar-frame-img { position:absolute; inset: -4% -4% -4% -4%; width:108%; height:108%; object-fit: contain; z-index: 4; pointer-events:none; }
 .avatar-scanlines { position:absolute; inset: 2% 6%; width:88%; height:96%; object-fit: cover; z-index: 5; opacity: 0.28; mix-blend-mode: screen; pointer-events:none; animation: scanMove 6s linear infinite; }
 .avatar-overlay { position:absolute; inset: 0; width:100%; height:100%; object-fit: cover; z-index: 6; opacity: 0.35; mix-blend-mode: screen; pointer-events:none; }
@@ -355,6 +447,10 @@ footer { display: none !important; }
 @keyframes floaty { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-7px); } }
 @keyframes bob { 0%,100% { transform: translateY(0px) rotate(-1deg); } 50% { transform: translateY(-5px) rotate(1deg); } }
 @keyframes shake { 0% { transform: translate(0,0);} 25%{transform: translate(-2px,1px) rotate(-1.5deg);} 50%{transform: translate(2px,-1px) rotate(1.5deg);} 75%{transform: translate(-1px,-1px) rotate(-1deg);} 100%{transform: translate(0,0);} }
+.mood-cackle .avatar-portrait { filter: drop-shadow(0 0 16px rgba(0,255,138,0.7)) saturate(1.15); }
+.mood-rant .avatar-portrait { filter: drop-shadow(0 0 16px rgba(255,90,120,0.35)) saturate(1.1) contrast(1.05); }
+.mood-bass .avatar-portrait { filter: drop-shadow(0 0 18px rgba(25,201,160,0.8)); }
+.mood-glitch { opacity: 0.45; }
 .face-readout { border:1px solid rgba(0,255,138,0.25); background: rgba(0,0,0,0.35); padding: 10px 10px 8px 10px; margin: 0 auto 10px auto; max-width: 320px; }
 .face-name { font-family:'Orbitron',sans-serif; font-size: 14px; letter-spacing:2px; color:#bfffe0; }
 .face-eyes { font-family:'Share Tech Mono',monospace; font-size: 30px; color: var(--toxic); text-shadow:0 0 10px rgba(0,255,138,0.8); margin: 4px 0; }
@@ -449,7 +545,7 @@ def load_status() -> str:
     persona = load_persona()
     knowledge = load_knowledge()
     klen = len(knowledge.strip())
-    has_key = bool(os.getenv("TYPHOON_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("TYPHOON_API_KEY") or os.getenv("OPENAI_API_KEY"))
     mode = "API MODE (env key found)" if has_key else "DEMO MODE (no env key)"
     base_url = getattr(persona, "base_url", "")
     return (
@@ -473,15 +569,15 @@ def _plain_history(chat_history):
 def respond(message, chat_history, api_key_input, temperature):
     chat_history = chat_history or []
     if not message or not str(message).strip():
-        yield chat_history, build_thought_html("ไม่มีข้อความ... พิมพ์อะไรมาสิ ลูกน้อง", active=False), build_avatar_html("idle"), build_hud_header("IDLE"), load_status()
+        yield chat_history, build_thought_html("nothin' came thru... type somethin', mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status()
         return
 
     user_msg = str(message).strip()
     thinking_history = chat_history + [
         {"role": "user", "content": user_msg},
-        {"role": "assistant", "content": "⚡ DECODING SIGNAL... Murdoc is thinking..."},
+        {"role": "assistant", "content": "⚡ Murdoc is thinkin'..."},
     ]
-    yield thinking_history, build_thought_html("กำลังดึงสัญญาณจากสมองของ Murdoc... รอสักแป๊บ", active=True), build_avatar_html("thinking"), build_hud_header("THINKING"), load_status()
+    yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status()
 
     plain_history = _plain_history(chat_history)
     api_key = (api_key_input or "").strip() or None
@@ -489,11 +585,12 @@ def respond(message, chat_history, api_key_input, temperature):
 
     thought = result.get("thought_process", "")
     final = result.get("final_response", "")
+    mood = result.get("mood", "smug")
     final_history = chat_history + [
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": final},
     ]
-    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking"), build_hud_header("ONLINE"), load_status()
+    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking", mood), build_hud_header("ONLINE"), load_status()
 
 
 def regenerate_last(chat_history, api_key_input, temperature):
@@ -509,7 +606,7 @@ def regenerate_last(chat_history, api_key_input, temperature):
         last_user = trimmed[-1].get("content", "")
         trimmed = trimmed[:-1]
     if not last_user:
-        return chat_history, build_thought_html("ไม่มีข้อความล่าสุดให้ตอบใหม่", active=False), build_avatar_html("idle"), build_hud_header("IDLE"), load_status(), ""
+        return chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), ""
 
     # reuse respond generator logic synchronously by consuming it
     final = None
@@ -519,10 +616,10 @@ def regenerate_last(chat_history, api_key_input, temperature):
 
 
 def clear_chat():
-    return [], build_thought_html("หน้าจอล้างแล้ว. เริ่มใหม่ได้เลย", active=False), build_avatar_html("idle"), build_hud_header("IDLE"), load_status(), ""
+    return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), ""
 
 
-with gr.Blocks(title="MURDOC // KONG STUDIOS TERMINAL", theme=gr.themes.Base(), css=CSS) as demo:
+with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS) as demo:
     hud_header = gr.HTML(build_hud_header("IDLE"))
 
     with gr.Row(equal_height=True):
@@ -535,49 +632,50 @@ with gr.Blocks(title="MURDOC // KONG STUDIOS TERMINAL", theme=gr.themes.Base(), 
 <div class="panel" style="margin-bottom:0;">
   <div class="panel-head">
     <span class="panel-led"></span>
-    <span class="panel-title">HOLOGRAPHIC COMMS DISPLAY // CHAT LOG</span>
-    <span class="panel-code">CH-01</span>
+    <span class="panel-title">the chat</span>
+    <span class="panel-code">live</span>
   </div>
 </div>""")
             chatbot = gr.Chatbot(
-                label="Comms",
+                label="Chat",
                 height=420,
                 elem_id="chatbot",
                 type="messages",
                 show_label=False,
+                avatar_images=(USER_AVATAR or None, FRAME_IDLE or None),
                 value=[{"role": "assistant", "content": load_persona().greeting}],
             )
 
             msg = gr.Textbox(
-                label="INPUT CONSOLE // MESSAGE TO MURDOC",
-                placeholder="พิมพ์ข้อความถึง Murdoc... (เช่น ขอคำแนะนำ / เรื่องดนตรี / เรื่องที่กังวล)",
+                label=f"Message Murdoc (as {USER_NAME})",
+                placeholder="type somethin' to Murdoc... (music, drama, random nonsense, wutever)",
                 lines=3,
             )
 
-            gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">CONTROL PANEL // TRANSPORT</span><span class="panel-code">CTRL</span></div></div>""")
+            gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">controls</span><span class="panel-code">go</span></div></div>""")
             with gr.Row():
-                send = gr.Button("▶ TRANSMIT", variant="primary", elem_id="send-btn", elem_classes=["ctrl-btn", "primary-ctrl"])
-                regen = gr.Button("⟳ REGEN", elem_id="regen-btn", elem_classes=["ctrl-btn"])
-                clear = gr.Button("⏹ PURGE", elem_id="purge-btn", elem_classes=["ctrl-btn", "danger-ctrl"])
+                send = gr.Button("▶ SEND", variant="primary", elem_id="send-btn", elem_classes=["ctrl-btn", "primary-ctrl"])
+                regen = gr.Button("⟳ RETRY", elem_id="regen-btn", elem_classes=["ctrl-btn"])
+                clear = gr.Button("⏹ CLEAR", elem_id="purge-btn", elem_classes=["ctrl-btn", "danger-ctrl"])
 
     with gr.Row():
         with gr.Column(scale=5):
             with gr.Group():
-                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">SYSTEM PARAMETERS // TUNING</span><span class="panel-code">CFG</span></div></div>""")
+                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">settings</span><span class="panel-code">tune</span></div></div>""")
                 temperature = gr.Slider(
-                    minimum=0.0, maximum=1.2, value=0.6, step=0.05,
-                    label="TEMPERATURE (ความสุ่มของคำตอบ)",
+                    minimum=0.0, maximum=1.2, value=0.87, step=0.05,
+                    label="Temperature (chaos level)",
                 )
                 api_key_box = gr.Textbox(
-                    label="API KEY (TYPHOON / OPENAI) — OPTIONAL",
-                    placeholder="เว้นว่าง = โหมดเดโม / ใช้ env key",
+                    label="API KEY (GROQ) — OPTIONAL",
+                    placeholder="leave blank = demo / use GROQ_API_KEY env",
                     type="password",
                 )
         with gr.Column(scale=5):
             with gr.Group():
-                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">SYSTEM STATUS // DIAGNOSTICS</span><span class="panel-code">SYS</span></div></div>""")
-                status = gr.Textbox(label="STATUS", value=load_status(), lines=7, interactive=False, elem_classes=["status-box"])
-                gr.HTML("<div class='small-note'>ทิป: แก้ persona.json หรือ knowledge/notes.md แล้วส่งข้อความใหม่ ระบบโหลดใหม่อัตโนมัติ • คีย์เก็บเป็น Secret บน Space ไม่ฝังในโค้ด</div>")
+                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">status</span><span class="panel-code">sys</span></div></div>""")
+                status = gr.Textbox(label="Status", value=load_status(), lines=7, interactive=False, elem_classes=["status-box"])
+                gr.HTML("<div class='small-note'>tip: edit persona.json / knowledge notes to change Murdoc. keep API keys in Space Secrets.</div>")
 
     # wiring
     send.click(
