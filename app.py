@@ -164,23 +164,23 @@ def build_thought_html(thought: str, active: bool = False) -> str:
 
 
 def _pick_portrait(state: str, mood: str) -> tuple[str, str]:
-    # returns (portrait, overlay_anim)
+    # returns (portrait, overlay_anim). Prefer original Murdoc avatar images.
     if state == "thinking":
-        return (ANIM_THINKING or FRAME_THINKING or FRAME_IDLE, "")
+        return (AVATAR_THINKING_IMG or FRAME_THINKING or FRAME_IDLE, GLITCH_OVERLAY if GLITCH_OVERLAY else "")
     if state != "talking":
-        return (ANIM_IDLE or FRAME_IDLE, "")
+        return (AVATAR_IDLE_IMG or FRAME_IDLE, "")
     mood = (mood or "smug").lower()
     mapping = {
-        "cackle": (ANIM_HAPPY or ANIM_TALKING or FRAME_HAPPY or FRAME_TALKING, GLITCH_OVERLAY),
-        "bass": (ANIM_TALKING or FRAME_TALKING, ""),
-        "rant": (ANIM_ANGRY or ANIM_TALKING or FRAME_ANGRY or FRAME_TALKING, GLITCH_OVERLAY),
-        "chill": (ANIM_SAD or ANIM_IDLE or FRAME_SAD or FRAME_IDLE, ""),
-        "smug": (ANIM_TALKING or FRAME_TALKING, ""),
-        "surprised": (ANIM_SURPRISED or FRAME_SURPRISED, ""),
-        "happy": (ANIM_HAPPY or FRAME_HAPPY, ""),
+        "cackle": (AVATAR_TALKING_IMG or FRAME_HAPPY or FRAME_TALKING, GLITCH_OVERLAY),
+        "bass": (AVATAR_TALKING_IMG or FRAME_TALKING, ""),
+        "rant": (AVATAR_TALKING_IMG or FRAME_ANGRY or FRAME_TALKING, GLITCH_OVERLAY),
+        "chill": (AVATAR_IDLE_IMG or FRAME_SAD or FRAME_IDLE, ""),
+        "smug": (AVATAR_TALKING_IMG or FRAME_TALKING, ""),
+        "surprised": (AVATAR_TALKING_IMG or FRAME_SURPRISED, ""),
+        "happy": (AVATAR_TALKING_IMG or FRAME_HAPPY, ""),
     }
-    portrait, overlay = mapping.get(mood, (ANIM_TALKING or FRAME_TALKING, ""))
-    return portrait or FRAME_IDLE, overlay
+    portrait, overlay = mapping.get(mood, (AVATAR_TALKING_IMG or FRAME_TALKING, ""))
+    return portrait or AVATAR_IDLE_IMG or FRAME_IDLE, overlay
 
 
 def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
@@ -545,13 +545,13 @@ def load_status() -> str:
     persona = load_persona()
     knowledge = load_knowledge()
     klen = len(knowledge.strip())
-    has_key = bool(os.getenv(\"GROQ_API_KEY\") or os.getenv(\"TYPHOON_API_KEY\") or os.getenv(\"OPENAI_API_KEY\"))
-    mode = \"ready\" if has_key else \"demo (no key set)\"
+    has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("TYPHOON_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    mode = "ready" if has_key else "demo (no key set)"
     return (
-        f\"mode: {mode}\\n\"
-        f\"character: {persona.name}\\n\"
-        f\"user: {USER_NAME}\\n\"
-        f\"knowledge: {klen} chars loaded\"
+        f"mode: {mode}\n"
+        f"character: {persona.name}\n"
+        f"user: {USER_NAME}\n"
+        f"knowledge: {klen} chars loaded"
     )
 
 
