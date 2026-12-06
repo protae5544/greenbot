@@ -77,29 +77,59 @@ def build_messages(user_text: str, history: List[Dict[str, str]], config: Murdoc
 
 def _extract_json(text: str) -> Optional[Dict[str, Any]]:
     text = text.strip()
-    # direct JSON
-    try:
-        obj = json.loads(text)
-        if isinstance(obj, dict):
-            return obj
-    except Exception:
-        pass
-    # fenced or embedded JSON
-    match = re.search(r"\{.*\}", text, re.DOTALL)
-    if match:
+    # strip markdown code fences if the model added them
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-zA-Z]*\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    decoder = json.JSONDecoder()
+    idx = text.find("{")
+    while idx != -1:
         try:
-            obj = json.loads(match.group(0))
-            if isinstance(obj, dict):
+            obj, _ = decoder.raw_decode(text[idx:])
+            if isinstance(obj, dict) and (
+                obj.get("final_response")
+                or obj.get("finalresponse")
+                or obj.get("thought_process")
+                or obj.get("thoughtprocess")
+            ):
                 return obj
         except Exception:
-            return None
+            pass
+        idx = text.find("{", idx + 1)
+    return None
+
+
+def _json_string_field(text: str, *names: str) -> Optional[str]:
+    """Pull one string field out of slightly-broken JSON (e.g. a raw newline inside a string)."""
+    for name in names:
+        match = re.search(rf'"{name}"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.DOTALL)
+        if not match:
+            continue
+        value = match.group(1)
+        try:
+            return json.loads(f'"{value}"')
+        except Exception:
+            return value.replace("\\n", "\n").replace('\\"', '"').strip()
     return None
 
 
 def normalize_response(raw_text: str) -> Dict[str, str]:
+    raw_text = (raw_text or "").strip()
     obj = _extract_json(raw_text) or {}
-    thought = obj.get("thought_process") or obj.get("thoughtprocess") or "กำลังคิด... จะช่วยลูกน้องยังไงดีให้ตรงเรื่อง"
-    final = obj.get("final_response") or obj.get("finalresponse") or raw_text.strip()
+    thought = (
+        obj.get("thought_process")
+        or obj.get("thoughtprocess")
+        or _json_string_field(raw_text, "thought_process", "thoughtprocess")
+        or "กำลังคิด... จะช่วยลูกน้องยังไงดีให้ตรงเรื่อง"
+    )
+    final = (
+        obj.get("final_response")
+        or obj.get("finalresponse")
+        or _json_string_field(raw_text, "final_response", "finalresponse")
+    )
+    if not final:
+        # Never show raw JSON scaffolding to the kid.
+        final = "พี่กำลังเรียบเรียงคำตอบใหม่ให้มันเข้าท่ากว่านี้ ลองถามอีกทีนะเบบี๋" if raw_text.startswith("{") else raw_text
     return {
         "thought_process": str(thought).strip(),
         "final_response": str(final).strip(),

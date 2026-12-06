@@ -1,3 +1,16 @@
+---
+title: Greenbot - Murdoc AI
+emoji: 🎸
+colorFrom: green
+colorTo: gray
+sdk: gradio
+sdk_version: 5.49.1
+app_file: app.py
+pinned: false
+license: mit
+short_description: Murdoc (Gorillaz) chat character, editable persona
+---
+
 # Murdoc AI (Gradio) - ต้นแบบตัวละครคุยได้ + Middleware ปรับแต่งได้
 
 ต้นแบบนี้ทำตามที่ขอ:
@@ -17,6 +30,11 @@ murdoc_gradio/
   requirements.txt
   README.md
 ```
+
+## เล่นเลย (Live demo)
+
+- แชตจริงบน Hugging Face Spaces: https://doeqoth-greenbot.hf.space
+- หน้าโปรเจกต์ (GitHub Pages): https://protae5544.github.io/greenbot/
 
 ## วิธีรัน
 

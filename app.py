@@ -6,6 +6,18 @@ import gradio as gr
 
 from middleware import generate_reply, load_knowledge, load_persona, PERSONA_PATH
 
+# Free Hugging Face Spaces run on ZeroGPU hardware, which refuses to start unless
+# the app declares at least one GPU function. This app only calls the Typhoon API
+# over the network, so this hook is never invoked and uses no GPU quota.
+try:
+    import spaces
+
+    @spaces.GPU(duration=1)
+    def _zerogpu_startup_hook():
+        return True
+except Exception:  # running locally without the spaces package
+    pass
+
 BASE_DIR = Path(__file__).parent
 
 # --- Assets (inline SVG so no external files needed) ---
@@ -445,7 +457,7 @@ def clear_chat():
     return [], build_thought_html("หน้าจอล้างแล้ว. เริ่มใหม่ได้เลย", active=False), build_avatar_html("idle"), load_status(), ""
 
 
-with gr.Blocks(title="Murdoc AI (Gorillaz) - Green Room") as demo:
+with gr.Blocks(title="Murdoc AI (Gorillaz) - Green Room", theme=gr.themes.Base(), css=CSS) as demo:
     gr.HTML("""
 <div id="title-block">
   <div id="title-main">MURDOC'S GREEN ROOM</div>
@@ -500,4 +512,9 @@ with gr.Blocks(title="Murdoc AI (Gorillaz) - Green Room") as demo:
     )
 
 if __name__ == "__main__":
-    demo.launch(theme=gr.themes.Base(), css=CSS)
+    # Works locally and on Hugging Face Spaces (which sets GRADIO_SERVER_NAME/PORT).
+    demo.launch(
+        server_name=os.getenv("GRADIO_SERVER_NAME", "0.0.0.0"),
+        server_port=int(os.getenv("GRADIO_SERVER_PORT") or os.getenv("PORT") or 7860),
+        ssr_mode=False,
+    )
