@@ -166,7 +166,12 @@ def _demo_reply(user_text: str) -> Dict[str, str]:
     }
 
 
-def generate_reply(user_text: str, history: List[Dict[str, str]], api_key: Optional[str] = None) -> Dict[str, str]:
+def generate_reply(
+    user_text: str,
+    history: List[Dict[str, str]],
+    api_key: Optional[str] = None,
+    temperature: Optional[float] = None,
+) -> Dict[str, str]:
     config = load_persona()
 
     # DEMO MODE if no key. Support both env names for convenience.
@@ -181,7 +186,7 @@ def generate_reply(user_text: str, history: List[Dict[str, str]], api_key: Optio
         messages = build_messages(user_text, history, config)
         completion = client.chat.completions.create(
             model=config.model,
-            temperature=config.temperature,
+            temperature=config.temperature if temperature is None else float(temperature),
             messages=messages,  # type: ignore[arg-type]
         )
         raw = completion.choices[0].message.content or ""
