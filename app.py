@@ -25,39 +25,44 @@ BASE_DIR = Path(__file__).parent
 ASSETS_DIR = BASE_DIR / "assets"
 
 
-def _data_uri(path: Path) -> str:
+def _file_url(path: Path) -> str:
+    """Serve the asset through Gradio's file endpoint (see allowed_paths in launch)."""
     if not path.exists():
         return ""
-    mime = {
-        ".png": "image/png",
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".gif": "image/gif",
-        ".webp": "image/webp",
-        ".svg": "image/svg+xml",
-    }.get(path.suffix.lower(), "application/octet-stream")
-    import base64
-    b64 = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:{mime};base64,{b64}"
+    return f"/gradio_api/file={path.resolve()}"
+
+
+def _asset_path(*names: str):
+    """Real on-disk path for widgets that take a filepath (not a URL)."""
+    for name in names:
+        p = ASSETS_DIR / name
+        if p.exists():
+            return str(p)
+    return None
 
 
 def _asset(name: str) -> str:
-    return _data_uri(ASSETS_DIR / name)
+    return _file_url(ASSETS_DIR / name)
 
 
 def _asset_first(*names: str) -> str:
     for name in names:
         p = ASSETS_DIR / name
         if p.exists():
-            return _data_uri(p)
+            return _file_url(p)
     return ""
 
 
-# Preload assets as data URIs (served inline; keeps deploy self-contained).
+# Assets are served from disk via Gradio's file endpoint (see allowed_paths in launch).
 BG_MAIN = _asset("bg_main.jpg")
 BG_HEADER = _asset("bg_header.png")
 BG_THOUGHT = _asset("bg_thought.png")
 BG_CHAT = _asset("bg_chat.png")
+
+# Original Murdoc portraits (user avatar is Tung Tung, kept separate).
+AVATAR_IDLE_IMG = _asset_first("avatar_idle.png", "frames/frame_idle.png")
+AVATAR_TALKING_IMG = _asset_first("avatar_talking.png", "frames/frame_talking.png")
+AVATAR_THINKING_IMG = _asset_first("avatar_thinking.png", "frames/frame_thinking_1.png", "frames/frame_thinking.png")
 
 FRAME_IDLE = _asset_first("frames/frame_idle.png", "avatar_idle.png")
 FRAME_TALKING = _asset_first("frames/frame_talking.png", "avatar_talking.png")
@@ -91,6 +96,8 @@ ICON_MIC = _asset_first("icons/btn_mic.png")
 ICON_GEAR = _asset_first("icons/gear.png", "icons/gear_1.png")
 
 USER_AVATAR = _asset_first("user_avatar.png", "user_avatar_1.png")
+USER_AVATAR_PATH = _asset_path("user_avatar.png", "user_avatar_1.png")
+MURDOC_AVATAR_PATH = _asset_path("frames/frame_idle.png", "avatar_idle.png")
 USER_NAME = "Tung Tung"
 
 
@@ -639,7 +646,7 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                 elem_id="chatbot",
                 type="messages",
                 show_label=False,
-                avatar_images=(USER_AVATAR or None, FRAME_IDLE or None),
+                avatar_images=(USER_AVATAR_PATH, MURDOC_AVATAR_PATH),
                 value=[{"role": "assistant", "content": load_persona().greeting}],
             )
 
@@ -699,4 +706,5 @@ if __name__ == "__main__":
         server_name=os.getenv("GRADIO_SERVER_NAME", "0.0.0.0"),
         server_port=int(os.getenv("GRADIO_SERVER_PORT") or os.getenv("PORT") or 7860),
         ssr_mode=False,
+        allowed_paths=[str(ASSETS_DIR.resolve())],
     )

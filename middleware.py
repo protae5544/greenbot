@@ -87,6 +87,80 @@ def build_messages(user_text: str, history: List[Dict[str, str]], config: Murdoc
     return messages
 
 
+_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
+
+
+def _extract_json(text: str) -> Dict[str, Any]:
+    """Best-effort: pull the first JSON object out of a model reply.
+
+    Models wrap JSON in code fences, add chatter around it, emit literal
+    newlines inside strings, or get cut off mid-object. Try every form
+    before giving up, so a usable reply is never thrown away.
+    """
+    text = (text or "").strip()
+    if not text:
+        return {}
+
+    candidates: List[str] = [m.group(1).strip() for m in _JSON_FENCE_RE.finditer(text)]
+    candidates.append(text)
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(text[start : end + 1])
+
+    for cand in candidates:
+        if not cand:
+            continue
+        for strict in (True, False):
+            try:
+                obj = json.loads(cand, strict=strict)
+            except Exception:
+                continue
+            if isinstance(obj, dict):
+                return obj
+            if isinstance(obj, list):
+                for item in obj:
+                    if isinstance(item, dict):
+                        return item
+    return {}
+
+
+def _json_string_field(text: str, *keys: str) -> str:
+    """Regex fallback for one string field when the whole blob won't parse."""
+    text = text or ""
+    for key in keys:
+        pattern = rf'"{re.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"'
+        match = re.search(pattern, text, re.S)
+        if match:
+            raw = match.group(1)
+            try:
+                return json.loads(f'"{raw}"')
+            except Exception:
+                return raw.replace('\\"', '"').replace("\\n", "\n").replace("\\'", "'")
+    # Truncated / unterminated string at the end of the output.
+    for key in keys:
+        match = re.search(rf'"{re.escape(key)}"\s*:\s*"(.+)$', text, re.S)
+        if match:
+            tail = match.group(1)
+            return tail.replace('\\"', '"').replace("\\n", "\n").replace("\\'", "'").strip()
+    return ""
+
+
+_MOOD_KEYWORDS = (
+    ("rant", ("bloody idiot", "shut up", "stupid", "idiot", "wanker", "useless", "annoyin", "rant", "hate", "furious", "screamin", "yell")),
+    ("cackle", ("mwahaha", "cackle", "haha", "laugh", "bruh", "silly", "joke", "chaos")),
+    ("bass", ("bass", "riff", "chord", "strum", "guitar", "song", "music", "studio", "amp")),
+    ("chill", ("chill", "relax", "calm", "ok mate", "easy", "breathe", "no worries", "fine")),
+)
+
+
+def _infer_mood(text: str) -> str:
+    """Pick an avatar mood from the reply text when the model omits it."""
+    lowered = (text or "").lower()
+    scores = {mood: sum(1 for w in words if w in lowered) for mood, words in _MOOD_KEYWORDS}
+    best = max(scores, key=lambda m: scores[m])
+    return best if scores[best] > 0 else "smug"
+
+
 def normalize_response(raw_text: str) -> Dict[str, str]:
     raw_text = (raw_text or "").strip()
     obj = _extract_json(raw_text) or {}
