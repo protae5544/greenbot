@@ -86,6 +86,7 @@ GEAR_SPARKS = _asset_first("anim/gear_sparks.gif")
 GLITCH_OVERLAY = _asset_first("anim/glitch_cool.gif", "anim/glitch_overlay.gif")
 WAVEFORM = _asset_first("anim/waveform_cool.gif", "anim/waveform.gif")
 PROGRESS_GEAR = _asset_first("anim/progress_gear.gif")
+LOADING_DOTS = _asset_first("anim/loading_dots.gif")
 
 ICON_TRANSMIT = _asset("icons/btn_transmit.png")
 ICON_REGEN = _asset("icons/btn_regen.png")
@@ -95,9 +96,11 @@ ICON_CAMERA = _asset_first("icons/btn_camera.png")
 ICON_MIC = _asset_first("icons/btn_mic.png")
 ICON_GEAR = _asset_first("icons/gear.png", "icons/gear_1.png")
 
-USER_AVATAR = _asset_first("user_avatar.png", "user_avatar_1.png")
-USER_AVATAR_PATH = _asset_path("user_avatar.png", "user_avatar_1.png")
-MURDOC_AVATAR_PATH = _asset_path("frames/frame_idle.png", "avatar_idle.png")
+USER_AVATAR = _asset_first("user_avatar_chat.png", "user_avatar.png", "user_avatar_1.png")
+USER_AVATAR_PATH = _asset_path("user_avatar_chat.png", "user_avatar.png", "user_avatar_1.png")
+# Chat avatars are square head crops; the frames/*.png files are transparent
+# overlays and look like an empty circle in the small chat avatar slot.
+MURDOC_AVATAR_PATH = _asset_path("avatar_chat.png", "avatar_idle.png")
 USER_NAME = "Tung Tung"
 
 
@@ -127,7 +130,8 @@ def esc(s: str) -> str:
 def build_hud_header(state: str = "IDLE") -> str:
     state = state.upper()
     col = "#7bff6a" if state == "ONLINE" else "#ffd36a" if state == "THINKING" else "#c8ffd0"
-    gear = f"<img class='status-led spin-slow' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else "<span class='panel-led'></span>"
+    gear_class = "status-led spin-slow" if state == "THINKING" else "status-led"
+    gear = f"<img class='{gear_class}' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else "<span class='panel-led'></span>"
     bg = f" style=\"background-image: linear-gradient(180deg, rgba(32,70,28,0.42), rgba(10,14,8,0.82)), url('{BG_HEADER}'); background-size: cover; background-position: center;\"" if BG_HEADER else ""
     return f"""
 <div class="hud-header"{bg}>
@@ -153,7 +157,9 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     bg = f" style=\"background-image: linear-gradient(180deg, rgba(16,24,10,0.74), rgba(8,12,6,0.9)), url('{BG_THOUGHT}'); background-size: cover; background-position: center;\"" if BG_THOUGHT else ""
     overlay = f"<img class='thought-glitch-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if (active and GLITCH_OVERLAY) else ""
     smoke = f"<img class='thought-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
-    gear = f"<img class='thought-gear' src='{GEAR_SPIN}' alt=''/>" if GEAR_SPIN else ""
+    gear_src = PROGRESS_GEAR or GEAR_SPIN
+    gear = f"<img class='thought-gear' src='{gear_src}' alt=''/>" if (active and gear_src) else ""
+    dots = f"<img class='thought-dots' src='{LOADING_DOTS}' alt=''/>" if (active and LOADING_DOTS) else ""
     return f"""
 <div class="panel hud-panel {pulse}">
   <div class="panel-head">
@@ -163,9 +169,25 @@ def build_thought_html(thought: str, active: bool = False) -> str:
   </div>
   <div class="thought-body {glitch_class}"{bg}>
     <span class="prompt-sign">&gt;_</span> {body}
-    {overlay}{smoke}{gear}
+    {dots}{overlay}{smoke}{gear}
   </div>
   <div class="panel-foot">signal: dirty green // ego: max // manners: none</div>
+</div>
+"""
+
+
+def build_loading_html(active: bool = False) -> str:
+    """Progress strip that only appears while a reply is being generated."""
+    if not active:
+        return "<div class='loader-strip' aria-hidden='true'></div>"
+    dots = f"<img class='loader-dots' src='{LOADING_DOTS}' alt=''/>" if LOADING_DOTS else ""
+    gear = f"<img class='loader-gear' src='{PROGRESS_GEAR}' alt=''/>" if PROGRESS_GEAR else ""
+    return f"""
+<div class="loader-strip on" role="status" aria-live="polite">
+  <span class="loader-label">MURDOC IS COOKIN'</span>
+  {dots}
+  {gear}
+  <span class="loader-sub">factory line runnin'&hellip;</span>
 </div>
 """
 
@@ -248,7 +270,8 @@ def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
         portrait_html = f"""<div class="avatar-frame {anim}">{AVATAR_SVG_FALLBACK}</div>"""
 
     waveform = f"<img class='waveform-bar' src='{WAVEFORM}' alt=''/>" if WAVEFORM else extra
-    gear = f"<img class='avatar-logo spin-slow' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else ""
+    logo_class = "avatar-logo spin-slow" if state == "thinking" else "avatar-logo"
+    gear = f"<img class='{logo_class}' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else ""
 
     user_chip = ""
     if USER_AVATAR:
@@ -295,7 +318,7 @@ CSS_TEMPLATE = r"""
   --teal2: #6fb85a;
   --dim: #c8ffd0;
   --bg: #0b1008;
-  --panel: rgba(18, 24, 14, 0.90);
+  --panel: rgba(12, 19, 11, 0.82);
   --line: rgba(123,255,106,0.35);
   --line2: rgba(120,160,90,0.25);
   --danger: #ff6a5e;
@@ -311,15 +334,22 @@ body, .gradio-container {
 /* gritty sci-fi backdrop */
 .gradio-container::before {
   content: "";
-  position: fixed; inset: 0;
+  position: fixed; inset: -3%;
   background:
-    radial-gradient(ellipse 60% 35% at 50% -5%, rgba(160,255,120,0.12), transparent 60%),
-    radial-gradient(ellipse 40% 30% at 15% 20%, rgba(123,255,106,0.08), transparent 60%),
-    radial-gradient(ellipse 40% 30% at 85% 75%, rgba(120,160,90,0.10), transparent 60%),
-    linear-gradient(180deg, rgba(18,24,14,0.60) 0%, rgba(10,14,8,0.78) 45%, rgba(6,8,5,0.92) 100%),
-    url('__BG_MAIN__') center/cover no-repeat;
-  filter: saturate(0.85) contrast(1.05);
+    radial-gradient(ellipse 68% 42% at 50% -6%, rgba(190,255,150,0.16), transparent 62%),
+    radial-gradient(ellipse 42% 32% at 14% 22%, rgba(123,255,106,0.07), transparent 62%),
+    radial-gradient(ellipse 48% 38% at 86% 78%, rgba(25,201,160,0.10), transparent 64%),
+    linear-gradient(180deg, rgba(5,9,6,0.14) 0%, rgba(5,9,6,0.30) 45%, rgba(2,5,3,0.58) 100%),
+    url('__BG_MAIN__') center top/cover no-repeat;
+  filter: saturate(1.06) contrast(1.05) brightness(1.04);
+  box-shadow: inset 0 0 220px 40px rgba(0,0,0,0.55);
+  transform: scale(1.02);
+  animation: bgDrift 34s ease-in-out infinite alternate;
   pointer-events: none; z-index: 0;
+}
+@keyframes bgDrift {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.065) translate3d(0, -1.1%, 0); }
 }
 .gradio-container::after {
   content: "";
@@ -371,7 +401,9 @@ footer { display: none !important; }
 .panel {
   border: 1px solid var(--line);
   background: var(--panel);
-  box-shadow: 0 0 18px rgba(0,255,138,0.06), inset 0 0 0 1px rgba(25,201,160,0.10);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  box-shadow: 0 0 22px rgba(0,255,138,0.07), inset 0 0 0 1px rgba(25,201,160,0.10);
   position: relative;
 }
 .panel::before, .panel::after {
@@ -508,14 +540,92 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
 
 /* chat */
 #chatbot {
-  border: 1px solid rgba(0,255,138,0.25) !important;
-  background: linear-gradient(180deg, rgba(1,8,7,0.84), rgba(1,8,7,0.9)), url('__BG_CHAT__') center/cover no-repeat !important;
+  border: 1px solid rgba(0,255,138,0.38) !important;
+  background:
+    linear-gradient(180deg, rgba(2,10,7,0.56), rgba(2,10,7,0.74)),
+    url('__BG_CHAT__') center/cover no-repeat !important;
   min-height: 430px;
   border-radius: 0 !important;
+  box-shadow: inset 0 0 70px rgba(0,0,0,0.5), 0 0 22px rgba(0,255,138,0.07);
 }
-#chatbot .message.user { background: rgba(0,255,138,0.08) !important; border: 1px solid rgba(0,255,138,0.25) !important; }
-#chatbot .message.bot { background: rgba(7, 24, 20, 0.95) !important; border: 1px solid rgba(25,201,160,0.25) !important; }
-#chatbot .bubble-wrap { font-family: 'Rajdhani', sans-serif; font-size: 18px; line-height: 1.55; }
+#chatbot .bubble-wrap {
+  font-family: 'Rajdhani', sans-serif; font-size: 18px; line-height: 1.55;
+  background: transparent !important;
+}
+#chatbot .message-row .message,
+#chatbot .message {
+  color: #eafff0 !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+}
+#chatbot .bot-row .message,
+#chatbot .message.bot {
+  background: linear-gradient(180deg, rgba(4,26,17,0.94), rgba(2,14,10,0.95)) !important;
+  border: 1px solid rgba(25,201,160,0.45) !important;
+  box-shadow: 0 0 18px rgba(0,255,138,0.10), inset 0 0 26px rgba(0,255,138,0.04);
+}
+#chatbot .user-row .message,
+#chatbot .message.user {
+  background: linear-gradient(180deg, rgba(20,64,38,0.95), rgba(9,34,22,0.95)) !important;
+  border: 1px solid rgba(123,255,106,0.55) !important;
+  box-shadow: 0 0 16px rgba(123,255,106,0.10);
+}
+#chatbot .md, #chatbot .md *,
+#chatbot .message-content, #chatbot .message-content * {
+  color: #eafff0 !important;
+}
+#chatbot .md p { margin: 0.35em 0; }
+#chatbot .md a { color: #7bff6a !important; text-decoration: underline; }
+#chatbot .md strong { color: #c9ffb8 !important; }
+#chatbot .md em { color: #9ef3d2 !important; }
+#chatbot .md code, #chatbot .md pre {
+  background: #03120c !important; color: #bfffe0 !important;
+  border: 1px solid rgba(0,255,138,0.22); border-radius: 2px;
+}
+#chatbot .md blockquote { border-left: 3px solid rgba(123,255,106,0.5); color: #c9ffb8 !important; }
+#chatbot .avatar-container {
+  background: #04110d; border: 1px solid rgba(123,255,106,0.55);
+  box-shadow: 0 0 10px rgba(0,255,138,0.25); overflow: hidden;
+}
+#chatbot .avatar-image { object-fit: cover; object-position: center; background: #04110d; }
+
+/* loading / progress strip */
+#loader-slot { background: transparent !important; border: none !important; padding: 0 !important; }
+#loader-slot > div, #loader-slot .html-container, #loader-slot .prose {
+  background: transparent !important; border: none !important; padding: 0 !important; margin: 0 !important;
+}
+.loader-strip { display: none; }
+.loader-strip.on {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 8px 0; padding: 8px 14px;
+  border: 1px solid rgba(123,255,106,0.42);
+  background: linear-gradient(90deg, rgba(10,36,24,0.94), rgba(3,14,10,0.94));
+  box-shadow: 0 0 20px rgba(0,255,138,0.13), inset 0 0 0 1px rgba(25,201,160,0.12);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+.loader-dots {
+  height: 22px; width: auto; max-width: 90px; object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(0,255,138,0.75)); mix-blend-mode: screen;
+}
+.loader-gear {
+  width: 30px; height: 30px; object-fit: contain;
+  animation: spin 2.2s linear infinite;
+  filter: drop-shadow(0 0 7px rgba(0,255,138,0.75));
+}
+.loader-label {
+  font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 2px;
+  color: var(--toxic); text-shadow: 0 0 8px rgba(0,255,138,0.65);
+  animation: blink 1.2s infinite; white-space: nowrap;
+}
+.loader-sub { margin-left: auto; font-size: 11px; color: #9ef3d2; letter-spacing: 1px; white-space: nowrap; }
+.thought-dots {
+  position: absolute; right: 76px; bottom: 12px; height: 18px; width: auto;
+  opacity: 0.85; mix-blend-mode: screen; pointer-events: none;
+}
+@media (max-width: 640px) {
+  .loader-sub { display: none; }
+  .loader-label { font-size: 10px; letter-spacing: 1px; }
+  .loader-dots { max-width: 54px; }
+}
 
 /* gradio group/accordion tweaks */
 .gr-group, .gr-box, .gr-panel { background: transparent !important; border: none !important; }
@@ -573,7 +683,7 @@ def _plain_history(chat_history):
 def respond(message, chat_history, api_key_input, temperature):
     chat_history = chat_history or []
     if not message or not str(message).strip():
-        yield chat_history, build_thought_html("nothin' came thru... type somethin', mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status()
+        yield chat_history, build_thought_html("nothin' came thru... type somethin', mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False)
         return
 
     user_msg = str(message).strip()
@@ -581,7 +691,7 @@ def respond(message, chat_history, api_key_input, temperature):
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": "⚡ Murdoc is thinkin'..."},
     ]
-    yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status()
+    yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status(), build_loading_html(True)
 
     plain_history = _plain_history(chat_history)
     api_key = (api_key_input or "").strip() or None
@@ -594,7 +704,7 @@ def respond(message, chat_history, api_key_input, temperature):
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": final},
     ]
-    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking", mood), build_hud_header("ONLINE"), load_status()
+    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking", mood), build_hud_header("ONLINE"), load_status(), build_loading_html(False)
 
 
 def regenerate_last(chat_history, api_key_input, temperature):
@@ -610,17 +720,20 @@ def regenerate_last(chat_history, api_key_input, temperature):
         last_user = trimmed[-1].get("content", "")
         trimmed = trimmed[:-1]
     if not last_user:
-        return chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), ""
+        yield chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False)
+        return
+
+    yield chat_history, build_thought_html("rewindin' the tape... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status(), build_loading_html(True)
 
     # reuse respond generator logic synchronously by consuming it
     final = None
     for out in respond(last_user, trimmed, api_key_input, temperature):
         final = out
-    return final  # (chat_history, thought_html, avatar_html, hud, status)
+    yield final  # (chat_history, thought_html, avatar_html, hud, status, loading)
 
 
 def clear_chat():
-    return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), ""
+    return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False), ""
 
 
 with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS) as demo:
@@ -631,6 +744,7 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
             avatar_html = gr.HTML(build_avatar_html("idle"))
         with gr.Column(scale=7, min_width=420):
             thought_html = gr.HTML(build_thought_html(""))
+            loading_html = gr.HTML(build_loading_html(False), elem_id="loader-slot")
 
             gr.HTML("""
 <div class="panel" style="margin-bottom:0;">
@@ -681,24 +795,24 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
     send.click(
         fn=respond,
         inputs=[msg, chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status],
+        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
     ).then(fn=lambda: "", outputs=[msg])
 
     msg.submit(
         fn=respond,
         inputs=[msg, chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status],
+        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
     ).then(fn=lambda: "", outputs=[msg])
 
     regen.click(
         fn=regenerate_last,
         inputs=[chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status],
+        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
     )
 
     clear.click(
         fn=clear_chat,
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status, msg],
+        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html, msg],
     )
 
 if __name__ == "__main__":
