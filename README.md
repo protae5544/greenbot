@@ -50,13 +50,25 @@ python app.py
 
 ## โหมดการทำงาน
 
-- **โหมดเดโม (ไม่ต้องมี key):** ถ้าไม่ใส่ `OPENAI_API_KEY` ระบบจะตอบแบบตัวอย่างในคาแรกเตอร์ Murdoc (เอาไว้เทสต์ UI/แอนิเมชันกับลูกสาวก่อนได้)
-- **โหมด API จริง:** ใส่ `OPENAI_API_KEY` ในช่องบนหน้าเว็บ หรือ export ก่อนรัน
+- **โหมดเดโม (ไม่ต้องมี key):** ถ้าไม่ใส่คีย์ ระบบจะตอบแบบตัวอย่างในคาแรกเตอร์ Murdoc (เอาไว้เทสต์ UI/แอนิเมชันกับลูกสาวก่อนได้)
+- **โหมด API จริง:** ใส่ `GROQ_API_KEY` เป็น environment variable หรือ Space Secret (โมเดลตั้งไว้ที่ `persona.json` ค่าเริ่มต้นคือ Groq `qwen/qwen3.8-27b`)
 
 ```bash
-export OPENAI_API_KEY="ใส่คีย์ที่นี่"
+export GROQ_API_KEY="ใส่คีย์ที่นี่"
 python app.py
 ```
+
+## เปลี่ยนธีม (admin)
+
+เปิดแผง **ADMIN // THEME** ใต้ช่อง Temperature แล้วเลือกธีม:
+
+- **Kong Factory (default)** — ธีมโรงงานกรีนแบบปัจจุบัน
+- **Toxic Green (classic)** — ธีมเขียวพิษชุดแรก (ใช้รูปชุดเดิมจาก git)
+- **Night Shift (low light)** — ธีมมืดสำหรับเล่นกลางคืน
+
+เลือกแล้วมีผลทันทีกับทุกคนที่เปิดหน้านี้ และจำค่าไว้ใน `theme_state.json` (บน Space ค่าอาจรีเซ็ตเมื่อ rebuild)
+
+เพิ่มธีมใหม่ได้ในตัวแปร `THEMES` ใน `app.py` โดยใส่ `assets` (ไฟล์พื้นหลัง), `colors` และ `overlay`
 
 ## วิธี "อัปเดตความพิเศษ" (Middleware)
 

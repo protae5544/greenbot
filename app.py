@@ -1,5 +1,6 @@
 import os
 import html
+import json
 from pathlib import Path
 
 import gradio as gr
@@ -53,12 +54,6 @@ def _asset_first(*names: str) -> str:
     return ""
 
 
-# Assets are served from disk via Gradio's file endpoint (see allowed_paths in launch).
-BG_MAIN = _asset("bg_main.jpg")
-BG_HEADER = _asset("bg_header.png")
-BG_THOUGHT = _asset("bg_thought.png")
-BG_CHAT = _asset("bg_chat.png")
-
 # Original Murdoc portraits (user avatar is Tung Tung, kept separate).
 AVATAR_IDLE_IMG = _asset_first("avatar_idle.png", "frames/frame_idle.png")
 AVATAR_TALKING_IMG = _asset_first("avatar_talking.png", "frames/frame_talking.png")
@@ -104,6 +99,134 @@ MURDOC_AVATAR_PATH = _asset_path("avatar_chat.png", "avatar_idle.png")
 USER_NAME = "Tung Tung"
 
 
+# --- Themes (admin switchable) ------------------------------------------------
+
+DEFAULT_THEME = "factory"
+THEME_STATE_PATH = BASE_DIR / "theme_state.json"
+
+THEMES = {
+    "factory": {
+        "label": "Kong Factory (default)",
+        "assets": {
+            "bg-main": "bg_main.jpg",
+            "bg-chat": "bg_chat.png",
+            "bg-header": "bg_header.png",
+            "bg-thought": "bg_thought.png",
+        },
+        "colors": {
+            "--toxic": "#7bff6a",
+            "--teal": "#9adf7a",
+            "--teal2": "#6fb85a",
+            "--dim": "#c8ffd0",
+            "--bg": "#0b1008",
+            "--panel": "rgba(12, 19, 11, 0.82)",
+            "--line": "rgba(123,255,106,0.35)",
+            "--line2": "rgba(120,160,90,0.25)",
+            "--danger": "#ff6a5e",
+        },
+        "overlay": {
+            "--bg-overlay-top": "rgba(5,9,6,0.14)",
+            "--bg-overlay-mid": "rgba(5,9,6,0.30)",
+            "--bg-overlay-bottom": "rgba(2,5,3,0.58)",
+        },
+    },
+    "toxic": {
+        "label": "Toxic Green (classic)",
+        "assets": {
+            "bg-main": "themes/toxic/bg_main.jpg",
+            "bg-chat": "themes/toxic/bg_chat.png",
+            "bg-header": "themes/toxic/bg_header.png",
+            "bg-thought": "themes/toxic/bg_thought.png",
+        },
+        "colors": {
+            "--toxic": "#00ff8a",
+            "--teal": "#19c9a0",
+            "--teal2": "#0f8f72",
+            "--dim": "#bfffe0",
+            "--bg": "#050b0a",
+            "--panel": "rgba(6, 18, 15, 0.84)",
+            "--line": "rgba(0,255,138,0.42)",
+            "--line2": "rgba(25,201,160,0.28)",
+            "--danger": "#ff6a5e",
+        },
+        "overlay": {
+            "--bg-overlay-top": "rgba(2,8,6,0.10)",
+            "--bg-overlay-mid": "rgba(2,8,6,0.24)",
+            "--bg-overlay-bottom": "rgba(1,4,3,0.52)",
+        },
+    },
+    "night": {
+        "label": "Night Shift (low light)",
+        "assets": {},
+        "colors": {
+            "--toxic": "#64e6a0",
+            "--teal": "#3fbf95",
+            "--teal2": "#2b8f6e",
+            "--dim": "#b8e8d0",
+            "--bg": "#030806",
+            "--panel": "rgba(5, 14, 10, 0.88)",
+            "--line": "rgba(100,230,160,0.28)",
+            "--line2": "rgba(63,191,149,0.18)",
+            "--danger": "#ff7a6e",
+            "--bg-main": "linear-gradient(160deg, #07130d 0%, #030806 100%)",
+            "--bg-chat": "linear-gradient(180deg, #04120b 0%, #020705 100%)",
+            "--bg-header": "linear-gradient(90deg, #0a1f13 0%, #04100a 100%)",
+            "--bg-thought": "linear-gradient(90deg, #0a1f13 0%, #04100a 100%)",
+        },
+        "overlay": {
+            "--bg-overlay-top": "rgba(1,4,3,0.06)",
+            "--bg-overlay-mid": "rgba(1,4,3,0.16)",
+            "--bg-overlay-bottom": "rgba(0,2,1,0.42)",
+        },
+    },
+}
+
+
+def theme_css_vars(theme_key: str) -> dict:
+    theme = THEMES.get(theme_key) or THEMES[DEFAULT_THEME]
+    out = {}
+    for var, rel in theme["assets"].items():
+        url = _asset(rel)
+        out[f"--{var}"] = f"url('{url}')" if url else "none"
+    out.update(theme["colors"])
+    out.update(theme["overlay"])
+    return out
+
+
+def build_theme_css(theme_key: str) -> str:
+    declarations = "\n".join(
+        f"    {name}: {value} !important;"
+        for name, value in theme_css_vars(theme_key).items()
+    )
+    return f"<style id='theme-vars'>\n  :root {{\n{declarations}\n  }}\n</style>"
+
+
+def load_saved_theme() -> str:
+    try:
+        data = json.loads(THEME_STATE_PATH.read_text(encoding="utf-8"))
+        key = str(data.get("theme", "")).strip()
+        return key if key in THEMES else DEFAULT_THEME
+    except Exception:
+        return DEFAULT_THEME
+
+
+def save_theme(theme_key: str) -> None:
+    if theme_key not in THEMES:
+        return
+    try:
+        tmp = THEME_STATE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"theme": theme_key}), encoding="utf-8")
+        tmp.replace(THEME_STATE_PATH)
+    except Exception:
+        pass
+
+
+def apply_theme(theme_key: str):
+    key = theme_key if theme_key in THEMES else DEFAULT_THEME
+    save_theme(key)
+    return build_theme_css(key), f"Theme: **{THEMES[key]['label']}**"
+
+
 AVATAR_SVG_FALLBACK = r"""
 <svg width="170" height="170" viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-label="Murdoc portrait">
   <defs>
@@ -132,9 +255,8 @@ def build_hud_header(state: str = "IDLE") -> str:
     col = "#7bff6a" if state == "ONLINE" else "#ffd36a" if state == "THINKING" else "#c8ffd0"
     gear_class = "status-led spin-slow" if state == "THINKING" else "status-led"
     gear = f"<img class='{gear_class}' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else "<span class='panel-led'></span>"
-    bg = f" style=\"background-image: linear-gradient(180deg, rgba(32,70,28,0.42), rgba(10,14,8,0.82)), url('{BG_HEADER}'); background-size: cover; background-position: center;\"" if BG_HEADER else ""
     return f"""
-<div class="hud-header"{bg}>
+<div class="hud-header">
   <div class="hud-header-left">
     <div class="hud-brand">{gear} KONG FACTORY // GREEN ROOM</div>
     <div class="hud-title">MURDOC NICCALS <span class="hud-title-dim">x {esc(USER_NAME)}</span></div>
@@ -154,7 +276,6 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     body = esc(thought) if thought else "waitin' for Tung Tung to say somethin'..."
     glitch_class = "glitch active-glitch" if active else "glitch"
     pulse = "pulse-on" if active else ""
-    bg = f" style=\"background-image: linear-gradient(180deg, rgba(16,24,10,0.74), rgba(8,12,6,0.9)), url('{BG_THOUGHT}'); background-size: cover; background-position: center;\"" if BG_THOUGHT else ""
     overlay = f"<img class='thought-glitch-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if (active and GLITCH_OVERLAY) else ""
     smoke = f"<img class='thought-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
     gear_src = PROGRESS_GEAR or GEAR_SPIN
@@ -167,7 +288,7 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     <span class="panel-title">{status}</span>
     <span class="panel-code">brain</span>
   </div>
-  <div class="thought-body {glitch_class}"{bg}>
+  <div class="thought-body {glitch_class}">
     <span class="prompt-sign">&gt;_</span> {body}
     {dots}{overlay}{smoke}{gear}
   </div>
@@ -322,6 +443,13 @@ CSS_TEMPLATE = r"""
   --line: rgba(123,255,106,0.35);
   --line2: rgba(120,160,90,0.25);
   --danger: #ff6a5e;
+  --bg-main: none;
+  --bg-chat: none;
+  --bg-header: none;
+  --bg-thought: none;
+  --bg-overlay-top: rgba(5,9,6,0.14);
+  --bg-overlay-mid: rgba(5,9,6,0.30);
+  --bg-overlay-bottom: rgba(2,5,3,0.58);
 }
 
 body, .gradio-container {
@@ -339,8 +467,8 @@ body, .gradio-container {
     radial-gradient(ellipse 68% 42% at 50% -6%, rgba(190,255,150,0.16), transparent 62%),
     radial-gradient(ellipse 42% 32% at 14% 22%, rgba(123,255,106,0.07), transparent 62%),
     radial-gradient(ellipse 48% 38% at 86% 78%, rgba(25,201,160,0.10), transparent 64%),
-    linear-gradient(180deg, rgba(5,9,6,0.14) 0%, rgba(5,9,6,0.30) 45%, rgba(2,5,3,0.58) 100%),
-    url('__BG_MAIN__') center top/cover no-repeat;
+    linear-gradient(180deg, var(--bg-overlay-top) 0%, var(--bg-overlay-mid) 45%, var(--bg-overlay-bottom) 100%),
+    var(--bg-main) center top/cover no-repeat;
   filter: saturate(1.06) contrast(1.05) brightness(1.04);
   box-shadow: inset 0 0 220px 40px rgba(0,0,0,0.55);
   transform: scale(1.02);
@@ -367,12 +495,16 @@ body, .gradio-container {
 /* remove default gradio chrome spacing */
 .gradio-container { max-width: 1500px !important; padding-top: 10px !important; }
 footer { display: none !important; }
+/* theme CSS is injected here so the admin switcher can swap it live */
+#theme-style { display: none !important; }
 
 /* HUD header */
 .hud-header {
   display: flex; justify-content: space-between; align-items: stretch; gap: 16px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(0,255,138,0.10), rgba(2,10,8,0.9));
+  background:
+    linear-gradient(180deg, rgba(0,255,138,0.10), rgba(2,10,8,0.9)),
+    var(--bg-header) center/cover no-repeat;
   padding: 14px 18px; margin-bottom: 10px;
   box-shadow: 0 0 24px rgba(0,255,138,0.10), inset 0 0 0 1px rgba(25,201,160,0.15);
   clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
@@ -439,6 +571,9 @@ footer { display: none !important; }
   font-family: 'Share Tech Mono', monospace; font-size: 16px; line-height: 1.7;
   color: #d6fff0; min-height: 90px;
   text-shadow: 0 0 4px rgba(0,255,138,0.18);
+  background:
+    linear-gradient(180deg, rgba(16,24,10,0.74), rgba(8,12,6,0.9)),
+    var(--bg-thought) center/cover no-repeat;
 }
 .prompt-sign { color: var(--toxic); margin-right: 8px; }
 .pulse-on { animation: boxPulse 0.25s linear 2; }
@@ -543,7 +678,7 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
   border: 1px solid rgba(0,255,138,0.38) !important;
   background:
     linear-gradient(180deg, rgba(2,10,7,0.56), rgba(2,10,7,0.74)),
-    url('__BG_CHAT__') center/cover no-repeat !important;
+    var(--bg-chat) center/cover no-repeat !important;
   min-height: 430px;
   border-radius: 0 !important;
   box-shadow: inset 0 0 70px rgba(0,0,0,0.5), 0 0 22px rgba(0,255,138,0.07);
@@ -647,8 +782,6 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
 
 def _build_css() -> str:
     css = CSS_TEMPLATE
-    css = css.replace("__BG_MAIN__", BG_MAIN or "")
-    css = css.replace("__BG_CHAT__", BG_CHAT or "")
     css = css.replace("__ICON_TX__", ICON_TRANSMIT or "")
     css = css.replace("__ICON_REGEN__", ICON_REGEN or "")
     css = css.replace("__ICON_PURGE__", ICON_PURGE or "")
@@ -737,6 +870,12 @@ def clear_chat():
 
 
 with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS) as demo:
+    theme_style = gr.HTML(
+        build_theme_css(load_saved_theme()),
+        elem_id="theme-style",
+        container=False,
+        padding=False,
+    )
     hud_header = gr.HTML(build_hud_header("IDLE"))
 
     with gr.Row(equal_height=True):
@@ -785,11 +924,28 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                     label="Temperature (chaos level)",
                 )
                 api_key_box = gr.Textbox(visible=False, value="")
+                with gr.Accordion("ADMIN // THEME", open=False):
+                    theme_dropdown = gr.Dropdown(
+                        choices=[(t["label"], k) for k, t in THEMES.items()],
+                        value=load_saved_theme(),
+                        label="Page theme",
+                        info="Admin: changes the whole page. Applied to everyone until the Space rebuilds.",
+                    )
+                    theme_msg = gr.Markdown(
+                        f"Theme: **{THEMES[load_saved_theme()]['label']}**",
+                        elem_classes=["small-note"],
+                    )
         with gr.Column(scale=5):
             with gr.Group():
                 gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">status</span><span class="panel-code">sys</span></div></div>""")
                 status = gr.Textbox(label="Status", value=load_status(), lines=7, interactive=False, elem_classes=["status-box"])
                 gr.HTML("<div class='small-note'>tip: edit persona.json / knowledge notes to change Murdoc. keep API keys in Space Secrets.</div>")
+
+    theme_dropdown.change(
+        fn=apply_theme,
+        inputs=[theme_dropdown],
+        outputs=[theme_style, theme_msg],
+    )
 
     # wiring
     send.click(
