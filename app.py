@@ -1,5 +1,6 @@
 import os
 import html
+import hmac
 import json
 from pathlib import Path
 
@@ -221,10 +222,51 @@ def save_theme(theme_key: str) -> None:
         pass
 
 
-def apply_theme(theme_key: str):
+def refresh_theme_on_load():
+    key = load_saved_theme()
+    return build_theme_css(key), gr.update(value=key), f"Theme: **{THEMES[key]['label']}**"
+
+
+def _admin_passcode() -> str:
+    return (os.getenv("ADMIN_PASSCODE") or "").strip()
+
+
+def _passcode_ok(passcode: str) -> bool:
+    expected = _admin_passcode()
+    if not expected:
+        return False
+    return hmac.compare_digest((passcode or "").strip(), expected)
+
+
+def unlock_theme_panel(passcode: str):
+    if not _admin_passcode():
+        return gr.update(interactive=False), (
+            "Admin passcode is not configured on the server. "
+            "Set the `ADMIN_PASSCODE` secret in the Space settings."
+        )
+    if _passcode_ok(passcode):
+        return gr.update(interactive=True), "Unlocked. Pick a theme."
+    return gr.update(interactive=False), "Wrong passcode."
+
+
+def apply_theme(theme_key: str, passcode: str):
+    current = load_saved_theme()
+    if not _admin_passcode():
+        return (
+            build_theme_css(current),
+            "Admin passcode is not configured on the server. "
+            "Set the `ADMIN_PASSCODE` secret in the Space settings.",
+            gr.update(value=current),
+        )
+    if not _passcode_ok(passcode):
+        return (
+            build_theme_css(current),
+            "Locked. Enter the admin passcode, then press UNLOCK.",
+            gr.update(value=current),
+        )
     key = theme_key if theme_key in THEMES else DEFAULT_THEME
     save_theme(key)
-    return build_theme_css(key), f"Theme: **{THEMES[key]['label']}**"
+    return build_theme_css(key), f"Theme: **{THEMES[key]['label']}**", gr.update(value=key)
 
 
 AVATAR_SVG_FALLBACK = r"""
@@ -770,6 +812,14 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
 
 /* make buttons in row look like panel controls */
 #send-btn { min-width: 180px; }
+.btn-ghost {
+  margin-top: 6px !important;
+  border: 1px solid var(--line) !important;
+  color: var(--dim) !important;
+  font-family: 'Share Tech Mono', monospace !important;
+  letter-spacing: 2px;
+  max-width: 220px;
+}
 .ctrl-btn::before {
   content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 8px;
   vertical-align: middle; background-size: contain; background-repeat: no-repeat; background-position: center;
@@ -925,11 +975,18 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                 )
                 api_key_box = gr.Textbox(visible=False, value="")
                 with gr.Accordion("ADMIN // THEME", open=False):
+                    admin_pass = gr.Textbox(
+                        label="Admin passcode",
+                        type="password",
+                        placeholder="enter admin passcode",
+                    )
+                    unlock_btn = gr.Button("UNLOCK", elem_classes=["btn-ghost"])
                     theme_dropdown = gr.Dropdown(
                         choices=[(t["label"], k) for k, t in THEMES.items()],
                         value=load_saved_theme(),
                         label="Page theme",
-                        info="Admin: changes the whole page. Applied to everyone until the Space rebuilds.",
+                        info="Locked until the admin passcode is entered.",
+                        interactive=False,
                     )
                     theme_msg = gr.Markdown(
                         f"Theme: **{THEMES[load_saved_theme()]['label']}**",
@@ -941,10 +998,21 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                 status = gr.Textbox(label="Status", value=load_status(), lines=7, interactive=False, elem_classes=["status-box"])
                 gr.HTML("<div class='small-note'>tip: edit persona.json / knowledge notes to change Murdoc. keep API keys in Space Secrets.</div>")
 
+    demo.load(
+        fn=refresh_theme_on_load,
+        outputs=[theme_style, theme_dropdown, theme_msg],
+    )
+
+    unlock_btn.click(
+        fn=unlock_theme_panel,
+        inputs=[admin_pass],
+        outputs=[theme_dropdown, theme_msg],
+    )
+
     theme_dropdown.change(
         fn=apply_theme,
-        inputs=[theme_dropdown],
-        outputs=[theme_style, theme_msg],
+        inputs=[theme_dropdown, admin_pass],
+        outputs=[theme_style, theme_msg, theme_dropdown],
     )
 
     # wiring
