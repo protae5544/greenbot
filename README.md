@@ -60,13 +60,15 @@ python app.py
 
 ## เปลี่ยนธีม (admin)
 
-เปิดแผง **ADMIN // THEME** ใต้ช่อง Temperature แล้วเลือกธีม:
+ธีมถูกล็อกด้วยรหัสผ่าน ตั้งรหัสใน Space Secret ชื่อ **`ADMIN_PASSCODE`** (Settings → Variables and secrets → New secret) แล้วรีสตาร์ท Space ถ้าไม่ได้ตั้งรหัส ช่องธีมจะล็อกและขึ้นข้อความบอก
+
+วิธีใช้: เปิดแผง **ADMIN // THEME** ใต้ช่อง Temperature → พิมพ์รหัส → กด **UNLOCK** → เลือกธีม
 
 - **Kong Factory (default)** — ธีมโรงงานกรีนแบบปัจจุบัน
 - **Toxic Green (classic)** — ธีมเขียวพิษชุดแรก (ใช้รูปชุดเดิมจาก git)
 - **Night Shift (low light)** — ธีมมืดสำหรับเล่นกลางคืน
 
-เลือกแล้วมีผลทันทีกับทุกคนที่เปิดหน้านี้ และจำค่าไว้ใน `theme_state.json` (บน Space ค่าอาจรีเซ็ตเมื่อ rebuild)
+พิมพ์รหัสผิดช่องจะยังล็อกอยู่ ธีมที่เลือกมีผลทันทีกับทุกคนที่เปิดหน้านี้ และจำค่าไว้ใน `theme_state.json` (บน Space ค่าอาจรีเซ็ตเมื่อ rebuild)
 
 เพิ่มธีมใหม่ได้ในตัวแปร `THEMES` ใน `app.py` โดยใส่ `assets` (ไฟล์พื้นหลัง), `colors` และ `overlay`
 
