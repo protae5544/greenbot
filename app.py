@@ -295,12 +295,10 @@ def esc(s: str) -> str:
 def build_hud_header(state: str = "IDLE") -> str:
     state = state.upper()
     col = "#7bff6a" if state == "ONLINE" else "#ffd36a" if state == "THINKING" else "#c8ffd0"
-    gear_class = "status-led spin-slow" if state == "THINKING" else "status-led"
-    gear = f"<img class='{gear_class}' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else "<span class='panel-led'></span>"
     return f"""
-<div class="hud-header">
+<div class="hud-header state-{state.lower()}">
   <div class="hud-header-left">
-    <div class="hud-brand">{gear} KONG FACTORY // GREEN ROOM</div>
+    <div class="hud-brand">KONG FACTORY // GREEN ROOM</div>
     <div class="hud-title">MURDOC NICCALS <span class="hud-title-dim">x {esc(USER_NAME)}</span></div>
     <div class="hud-sub">GRIMEY STUDIO COMMS • KEEP IT LOUD • KEEP IT GREEN</div>
   </div>
@@ -316,13 +314,7 @@ def build_hud_header(state: str = "IDLE") -> str:
 def build_thought_html(thought: str, active: bool = False) -> str:
     status = "murdoc's brain // cookin'..." if active else "murdoc's brain // last thought"
     body = esc(thought) if thought else "waitin' for Tung Tung to say somethin'..."
-    glitch_class = "glitch active-glitch" if active else "glitch"
     pulse = "pulse-on" if active else ""
-    overlay = f"<img class='thought-glitch-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if (active and GLITCH_OVERLAY) else ""
-    smoke = f"<img class='thought-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
-    gear_src = PROGRESS_GEAR or GEAR_SPIN
-    gear = f"<img class='thought-gear' src='{gear_src}' alt=''/>" if (active and gear_src) else ""
-    dots = f"<img class='thought-dots' src='{LOADING_DOTS}' alt=''/>" if (active and LOADING_DOTS) else ""
     return f"""
 <div class="panel hud-panel {pulse}">
   <div class="panel-head">
@@ -330,9 +322,8 @@ def build_thought_html(thought: str, active: bool = False) -> str:
     <span class="panel-title">{status}</span>
     <span class="panel-code">brain</span>
   </div>
-  <div class="thought-body {glitch_class}">
+  <div class="thought-body">
     <span class="prompt-sign">&gt;_</span> {body}
-    {dots}{overlay}{smoke}{gear}
   </div>
   <div class="panel-foot">signal: dirty green // ego: max // manners: none</div>
 </div>
@@ -340,19 +331,9 @@ def build_thought_html(thought: str, active: bool = False) -> str:
 
 
 def build_loading_html(active: bool = False) -> str:
-    """Progress strip that only appears while a reply is being generated."""
-    if not active:
-        return "<div class='loader-strip' aria-hidden='true'></div>"
-    dots = f"<img class='loader-dots' src='{LOADING_DOTS}' alt=''/>" if LOADING_DOTS else ""
-    gear = f"<img class='loader-gear' src='{PROGRESS_GEAR}' alt=''/>" if PROGRESS_GEAR else ""
-    return f"""
-<div class="loader-strip on" role="status" aria-live="polite">
-  <span class="loader-label">MURDOC IS COOKIN'</span>
-  {dots}
-  {gear}
-  <span class="loader-sub">factory line runnin'&hellip;</span>
-</div>
-"""
+    """Chat no longer shows a loading strip; the avatar's thinking state is the wait cue.
+    The themed progress bar is the app boot screen, injected from HEAD_HTML."""
+    return "<div class='loader-strip' aria-hidden='true'></div>"
 
 
 def _pick_portrait(state: str, mood: str) -> tuple[str, str]:
@@ -375,6 +356,24 @@ def _pick_portrait(state: str, mood: str) -> tuple[str, str]:
     return portrait or AVATAR_IDLE_IMG or FRAME_IDLE, overlay
 
 
+def _pick_emote(state: str, mood: str) -> str:
+    """Animated frame overlay: state wins, then mood decides the talking face."""
+    mood = (mood or "smug").lower()
+    if state == "thinking":
+        return ANIM_THINKING or ANIM_IDLE
+    if state != "talking":
+        return ANIM_IDLE
+    return {
+        "cackle": ANIM_HAPPY,
+        "happy": ANIM_HAPPY,
+        "rant": ANIM_ANGRY,
+        "chill": ANIM_SAD,
+        "surprised": ANIM_SURPRISED,
+        "bass": ANIM_TALKING,
+        "smug": ANIM_TALKING,
+    }.get(mood) or ANIM_TALKING
+
+
 def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
     mood = (mood or "smug").lower()
     mood_label = {
@@ -391,11 +390,8 @@ def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
 
     if state == "thinking":
         status = "cookin' a genius answer..."
-        anim = "anim-shake"
-        extra = f"<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "◉_◉"
         tag = "THINKING"
-        overlay = f"<img class='avatar-overlay' src='{GLITCH_OVERLAY}' alt=''/>" if GLITCH_OVERLAY else ""
     elif state == "talking":
         status = {
             "cackle": "laughin' like a menace",
@@ -406,35 +402,27 @@ def build_avatar_html(state: str = "idle", mood: str = "smug") -> str:
             "happy": "feelin' himself",
             "surprised": "wait, wut?!",
         }.get(mood, "talkin' big, obviously")
-        anim = "anim-bob" if mood not in {"rant", "cackle"} else "anim-shake"
-        extra = "<div class='eq on'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = {"cackle":"^o^","bass":"ò_ó","rant":">_<","chill":"-_-","smug":"¬_¬","happy":"^_^","surprised":"O_O"}.get(mood, "ò_ó")
         tag = mood.upper()
-        overlay = f"<img class='avatar-overlay mood-glitch' src='{mood_overlay}' alt=''/>" if mood_overlay else ""
     else:
         status = "waitin' for u to say somethin' cool"
-        anim = "anim-float"
-        extra = "<div class='eq dim'><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>"
         eye = "¬_¬"
         tag = "STANDBY"
-        overlay = ""
 
     if portrait:
-        smoke = f"<img class='avatar-smoke' src='{SMOKE}' alt=''/>" if SMOKE else ""
-        spark = f"<img class='avatar-spark' src='{GEAR_SPARKS}' alt=''/>" if (GEAR_SPARKS and state == 'talking' and mood in {'cackle','rant','bass'}) else ""
+        emote_src = _pick_emote(state, mood)
+        emote = f"<img class='avatar-emote' src='{emote_src}' alt=''/>" if emote_src else ""
         portrait_html = f"""
-    <div class="avatar-portrait-wrap {anim}">
+    <div class="avatar-portrait-wrap">
       <img class="avatar-portrait" src="{portrait}" alt="Murdoc"/>
-      {overlay}
-      {smoke}
-      {spark}
+      {emote}
     </div>"""
     else:
-        portrait_html = f"""<div class="avatar-frame {anim}">{AVATAR_SVG_FALLBACK}</div>"""
+        portrait_html = f"""<div class="avatar-frame">{AVATAR_SVG_FALLBACK}</div>"""
 
-    waveform = f"<img class='waveform-bar' src='{WAVEFORM}' alt=''/>" if WAVEFORM else extra
+    waveform = ""
     logo_class = "avatar-logo spin-slow" if state == "thinking" else "avatar-logo"
-    gear = f"<img class='{logo_class}' src='{ICON_GEAR}' alt=''/>" if ICON_GEAR else ""
+    gear = ""
 
     user_chip = ""
     if USER_AVATAR:
@@ -594,8 +582,9 @@ footer { display: none !important; }
 }
 .panel-led {
   width: 9px; height: 9px; background: var(--toxic); border-radius: 50%;
-  box-shadow: 0 0 10px var(--toxic); animation: blink 1s infinite;
+  box-shadow: 0 0 10px var(--toxic); opacity: 0.3;
 }
+.state-thinking .panel-led, .pulse-on .panel-led { opacity: 1; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
 .panel-title { font-size: 12px; letter-spacing: 2px; color: #bfffe0; }
 .panel-code {
@@ -636,13 +625,17 @@ footer { display: none !important; }
 .avatar-body { padding: 16px; text-align: center; }
 .avatar-frame { display:flex; justify-content:center; align-items:center; margin: 6px auto 10px auto; }
 .avatar-frame svg { max-width: 100%; height: auto; filter: drop-shadow(0 0 10px rgba(0,255,138,0.25)); }
-.avatar-portrait-wrap { position: relative; width: min(100%, 320px); margin: 6px auto 10px auto; }
-.avatar-portrait { width: 100%; height: auto; display:block; position: relative; z-index: 2; filter: drop-shadow(0 0 12px rgba(123,255,106,0.35)); }
+.avatar-portrait-wrap { position: relative; width: min(100%, 320px); aspect-ratio: 4 / 5; margin: 6px auto 10px auto; }
+.avatar-portrait { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; z-index: 2; filter: drop-shadow(0 0 12px rgba(123,255,106,0.35)); }
 .user-chip { display:flex; align-items:center; gap:10px; margin-top:14px; padding:10px 10px; border:1px solid rgba(123,255,106,0.22); background: rgba(0,0,0,0.28); }
 .user-avatar { width:44px; height:44px; border-radius:6px; object-fit:cover; border:1px solid rgba(123,255,106,0.45); box-shadow:0 0 10px rgba(123,255,106,0.2); }
 .user-name { font-family:'Orbitron',sans-serif; font-size:13px; color:var(--toxic); letter-spacing:1px; }
 .user-role { font-size:10px; color:#9bbd8a; letter-spacing:1px; margin-top:2px; text-transform:lowercase; }
-.avatar-smoke { position:absolute; left:0; bottom:-10px; width:100%; height:60%; object-fit:cover; opacity:0.28; mix-blend-mode:screen; pointer-events:none; z-index:4; }
+.avatar-smoke { position:absolute; left:-4%; bottom:-4%; width:108%; height:48%; object-fit:cover; opacity:0.2; mix-blend-mode:screen; pointer-events:none; z-index:4;
+  -webkit-mask-image: radial-gradient(75% 100% at 50% 100%, #000 0%, rgba(0,0,0,0.55) 55%, transparent 85%);
+  mask-image: radial-gradient(75% 100% at 50% 100%, #000 0%, rgba(0,0,0,0.55) 55%, transparent 85%);
+}
+.avatar-emote { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:3; pointer-events:none; }
 .avatar-spark { position:absolute; right:2%; bottom:6%; width:40%; height:40%; object-fit:contain; opacity:0.7; mix-blend-mode:screen; pointer-events:none; z-index:5; }
 .thought-smoke { position:absolute; left:0; bottom:0; width:100%; height:70%; object-fit:cover; opacity:0.18; mix-blend-mode:screen; pointer-events:none; }
 .thought-gear { position:absolute; right:10px; bottom:8px; width:54px; height:54px; object-fit:contain; opacity:0.45; pointer-events:none; animation: spin 6s linear infinite; }
@@ -779,14 +772,31 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
   box-shadow: 0 0 20px rgba(0,255,138,0.13), inset 0 0 0 1px rgba(25,201,160,0.12);
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
 }
-.loader-dots {
-  height: 22px; width: auto; max-width: 90px; object-fit: contain;
-  filter: drop-shadow(0 0 6px rgba(0,255,138,0.75)); mix-blend-mode: screen;
+.hud-progress {
+  position: relative; flex: 1; min-width: 120px; height: 12px;
+  border: 1px solid rgba(123,255,106,0.45);
+  background: rgba(0,255,138,0.06);
+  overflow: hidden;
 }
-.loader-gear {
-  width: 30px; height: 30px; object-fit: contain;
-  animation: spin 2.2s linear infinite;
-  filter: drop-shadow(0 0 7px rgba(0,255,138,0.75));
+.hud-progress span {
+  position: absolute; top: 1px; bottom: 1px; left: 1px; width: 0%;
+  background: repeating-linear-gradient(90deg, #7bff6a 0 8px, rgba(123,255,106,0.22) 8px 12px);
+  box-shadow: 0 0 10px rgba(123,255,106,0.55);
+  animation: hudFill 1.4s ease-in-out infinite;
+}
+.hud-progress::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(198,255,180,0.5), transparent);
+  animation: hudScan 1.2s linear infinite;
+}
+@keyframes hudFill {
+  0% { width: 0%; }
+  60% { width: 100%; }
+  100% { width: 100%; opacity: 0; }
+}
+@keyframes hudScan {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
 }
 .loader-label {
   font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 2px;
@@ -919,7 +929,43 @@ def clear_chat():
     return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False), ""
 
 
-with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS) as demo:
+HEAD_HTML = r"""
+<style>
+#gb-preloader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%, #0d1f13 0%, #050a07 72%);transition:opacity .55s ease;font-family:'Share Tech Mono',monospace}
+#gb-preloader.done{opacity:0;pointer-events:none}
+.gb-pre-card{width:min(78vw,420px);text-align:center;padding:26px 24px;border:1px solid rgba(123,255,106,.28);background:rgba(4,12,7,.72);box-shadow:0 0 40px rgba(0,255,138,.08)}
+.gb-pre-title{font-family:'Orbitron',sans-serif;font-size:18px;letter-spacing:5px;color:#bfffe0;text-shadow:0 0 18px rgba(123,255,106,.6)}
+.gb-pre-sub{margin-top:8px;font-size:12px;letter-spacing:1px;color:#7fcfab}
+.gb-pre-bar{position:relative;margin-top:18px;height:12px;border:1px solid rgba(123,255,106,.45);background:rgba(0,255,138,.06);overflow:hidden}
+.gb-pre-bar span{position:absolute;top:1px;bottom:1px;left:1px;width:0;background:repeating-linear-gradient(90deg,#7bff6a 0 8px,rgba(123,255,106,.22) 8px 12px);box-shadow:0 0 10px rgba(123,255,106,.55);animation:gbPreFill 1.4s ease-in-out infinite}
+.gb-pre-bar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(198,255,180,.5),transparent);animation:gbPreScan 1.2s linear infinite}
+@keyframes gbPreFill{0%{width:0}60%{width:100%}100%{width:100%;opacity:0}}
+@keyframes gbPreScan{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+</style>
+<script>
+(function(){
+  function mount(){
+    if (document.getElementById('gb-preloader')) return;
+    var d = document.createElement('div');
+    d.id = 'gb-preloader';
+    d.innerHTML = '<div class="gb-pre-card"><div class="gb-pre-title">KONG FACTORY</div><div class="gb-pre-sub">booting the green room&hellip;</div><div class="gb-pre-bar"><span></span></div></div>';
+    document.body.appendChild(d);
+    setTimeout(function(){
+      d.classList.add('done');
+      setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 700);
+    }, 30000);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mount);
+  } else {
+    mount();
+  }
+})();
+</script>
+"""
+
+
+with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS, head=HEAD_HTML) as demo:
     theme_style = gr.HTML(
         build_theme_css(load_saved_theme()),
         elem_id="theme-style",
@@ -1001,6 +1047,7 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
     demo.load(
         fn=refresh_theme_on_load,
         outputs=[theme_style, theme_dropdown, theme_msg],
+        js="() => { setTimeout(() => { const el = document.getElementById('gb-preloader'); if (el) { el.classList.add('done'); setTimeout(() => el.remove(), 700); } }, 600); }",
     )
 
     unlock_btn.click(
