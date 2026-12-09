@@ -100,174 +100,35 @@ MURDOC_AVATAR_PATH = _asset_path("avatar_idle.png", "avatar_chat.png")
 USER_NAME = "Tung Tung"
 
 
-# --- Themes (admin switchable) ------------------------------------------------
-
-DEFAULT_THEME = "factory"
-THEME_STATE_PATH = BASE_DIR / "theme_state.json"
-
-THEMES = {
-    "factory": {
-        "label": "Kong Factory (default)",
-        "assets": {
-            "bg-main": "bg_main.jpg",
-            "bg-chat": "bg_chat.png",
-            "bg-header": "bg_header.png",
-            "bg-thought": "bg_thought.png",
-        },
-        "colors": {
-            "--toxic": "#7bff6a",
-            "--teal": "#9adf7a",
-            "--teal2": "#6fb85a",
-            "--dim": "#c8ffd0",
-            "--bg": "#0b1008",
-            "--panel": "rgba(12, 19, 11, 0.82)",
-            "--line": "rgba(123,255,106,0.35)",
-            "--line2": "rgba(120,160,90,0.25)",
-            "--danger": "#ff6a5e",
-        },
-        "overlay": {
-            "--bg-overlay-top": "rgba(5,9,6,0.14)",
-            "--bg-overlay-mid": "rgba(5,9,6,0.30)",
-            "--bg-overlay-bottom": "rgba(2,5,3,0.58)",
-        },
-    },
-    "toxic": {
-        "label": "Toxic Green (classic)",
-        "assets": {
-            "bg-main": "themes/toxic/bg_main.jpg",
-            "bg-chat": "themes/toxic/bg_chat.png",
-            "bg-header": "themes/toxic/bg_header.png",
-            "bg-thought": "themes/toxic/bg_thought.png",
-        },
-        "colors": {
-            "--toxic": "#00ff8a",
-            "--teal": "#19c9a0",
-            "--teal2": "#0f8f72",
-            "--dim": "#bfffe0",
-            "--bg": "#050b0a",
-            "--panel": "rgba(6, 18, 15, 0.84)",
-            "--line": "rgba(0,255,138,0.42)",
-            "--line2": "rgba(25,201,160,0.28)",
-            "--danger": "#ff6a5e",
-        },
-        "overlay": {
-            "--bg-overlay-top": "rgba(2,8,6,0.10)",
-            "--bg-overlay-mid": "rgba(2,8,6,0.24)",
-            "--bg-overlay-bottom": "rgba(1,4,3,0.52)",
-        },
-    },
-    "night": {
-        "label": "Night Shift (low light)",
-        "assets": {},
-        "colors": {
-            "--toxic": "#64e6a0",
-            "--teal": "#3fbf95",
-            "--teal2": "#2b8f6e",
-            "--dim": "#b8e8d0",
-            "--bg": "#030806",
-            "--panel": "rgba(5, 14, 10, 0.88)",
-            "--line": "rgba(100,230,160,0.28)",
-            "--line2": "rgba(63,191,149,0.18)",
-            "--danger": "#ff7a6e",
-            "--bg-main": "linear-gradient(160deg, #07130d 0%, #030806 100%)",
-            "--bg-chat": "linear-gradient(180deg, #04120b 0%, #020705 100%)",
-            "--bg-header": "linear-gradient(90deg, #0a1f13 0%, #04100a 100%)",
-            "--bg-thought": "linear-gradient(90deg, #0a1f13 0%, #04100a 100%)",
-        },
-        "overlay": {
-            "--bg-overlay-top": "rgba(1,4,3,0.06)",
-            "--bg-overlay-mid": "rgba(1,4,3,0.16)",
-            "--bg-overlay-bottom": "rgba(0,2,1,0.42)",
-        },
-    },
-}
+DEFAULT_THEME_CSS = """<style id='theme-vars'>
+  :root {
+    --toxic: #7bff6a !important;
+    --teal: #9adf7a !important;
+    --teal2: #6fb85a !important;
+    --dim: #c8ffd0 !important;
+    --bg: #0b1008 !important;
+    --panel: rgba(12, 19, 11, 0.82) !important;
+    --line: rgba(123,255,106,0.35) !important;
+    --line2: rgba(120,160,90,0.25) !important;
+    --danger: #ff6a5e !important;
+    --bg-main: url('__BG_MAIN__') !important;
+    --bg-chat: url('__BG_CHAT__') !important;
+    --bg-header: url('__BG_HEADER__') !important;
+    --bg-thought: url('__BG_THOUGHT__') !important;
+    --bg-overlay-top: rgba(5,9,6,0.14) !important;
+    --bg-overlay-mid: rgba(5,9,6,0.30) !important;
+    --bg-overlay-bottom: rgba(2,5,3,0.58) !important;
+  }
+</style>"""
 
 
-def theme_css_vars(theme_key: str) -> dict:
-    theme = THEMES.get(theme_key) or THEMES[DEFAULT_THEME]
-    out = {}
-    for var, rel in theme["assets"].items():
-        url = _asset(rel)
-        out[f"--{var}"] = f"url('{url}')" if url else "none"
-    out.update(theme["colors"])
-    out.update(theme["overlay"])
-    return out
-
-
-def build_theme_css(theme_key: str) -> str:
-    declarations = "\n".join(
-        f"    {name}: {value} !important;"
-        for name, value in theme_css_vars(theme_key).items()
-    )
-    return f"<style id='theme-vars'>\n  :root {{\n{declarations}\n  }}\n</style>"
-
-
-def load_saved_theme() -> str:
-    try:
-        data = json.loads(THEME_STATE_PATH.read_text(encoding="utf-8"))
-        key = str(data.get("theme", "")).strip()
-        return key if key in THEMES else DEFAULT_THEME
-    except Exception:
-        return DEFAULT_THEME
-
-
-def save_theme(theme_key: str) -> None:
-    if theme_key not in THEMES:
-        return
-    try:
-        tmp = THEME_STATE_PATH.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"theme": theme_key}), encoding="utf-8")
-        tmp.replace(THEME_STATE_PATH)
-    except Exception:
-        pass
-
-
-def refresh_theme_on_load():
-    key = load_saved_theme()
-    return build_theme_css(key), gr.update(value=key), f"Theme: **{THEMES[key]['label']}**"
-
-
-def _admin_passcode() -> str:
-    return (os.getenv("ADMIN_PASSCODE") or "").strip()
-
-
-def _passcode_ok(passcode: str) -> bool:
-    expected = _admin_passcode()
-    if not expected:
-        return False
-    return hmac.compare_digest((passcode or "").strip(), expected)
-
-
-def unlock_theme_panel(passcode: str):
-    if not _admin_passcode():
-        return gr.update(interactive=False), (
-            "Admin passcode is not configured on the server. "
-            "Set the `ADMIN_PASSCODE` secret in the Space settings."
-        )
-    if _passcode_ok(passcode):
-        return gr.update(interactive=True), "Unlocked. Pick a theme."
-    return gr.update(interactive=False), "Wrong passcode."
-
-
-def apply_theme(theme_key: str, passcode: str):
-    current = load_saved_theme()
-    if not _admin_passcode():
-        return (
-            build_theme_css(current),
-            "Admin passcode is not configured on the server. "
-            "Set the `ADMIN_PASSCODE` secret in the Space settings.",
-            gr.update(value=current),
-        )
-    if not _passcode_ok(passcode):
-        return (
-            build_theme_css(current),
-            "Locked. Enter the admin passcode, then press UNLOCK.",
-            gr.update(value=current),
-        )
-    key = theme_key if theme_key in THEMES else DEFAULT_THEME
-    save_theme(key)
-    return build_theme_css(key), f"Theme: **{THEMES[key]['label']}**", gr.update(value=key)
-
+def build_theme_css() -> str:
+    css = DEFAULT_THEME_CSS
+    css = css.replace("__BG_MAIN__", _asset("bg_main.jpg"))
+    css = css.replace("__BG_CHAT__", _asset("bg_chat.png"))
+    css = css.replace("__BG_HEADER__", _asset("bg_header.png"))
+    css = css.replace("__BG_THOUGHT__", _asset("bg_thought.png"))
+    return css
 
 AVATAR_SVG_FALLBACK = r"""
 <svg width="170" height="170" viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-label="Murdoc portrait">
@@ -934,10 +795,10 @@ def _typewriter_chunks(text: str):
             _sleep(total / steps)
 
 
-def respond(message, chat_history, api_key_input, temperature):
+def respond(message, chat_history, temperature=0.87):
     chat_history = chat_history or []
     if not message or not str(message).strip():
-        yield chat_history, build_thought_html("nothin' came thru... type somethin', mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False)
+        yield chat_history, build_thought_html("nothin' came thru... type somethin', mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE")
         return
 
     user_msg = str(message).strip()
@@ -945,12 +806,11 @@ def respond(message, chat_history, api_key_input, temperature):
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": "..."},
     ]
-    yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status(), build_loading_html(True)
+    yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING")
 
     started = _time.time()
     plain_history = _plain_history(chat_history)
-    api_key = (api_key_input or "").strip() or None
-    result = generate_reply(user_msg, plain_history, api_key=api_key, temperature=temperature)
+    result = generate_reply(user_msg, plain_history, api_key=None, temperature=temperature)
 
     # Keep a minimum "thinking" beat so the character performs, even when the model is fast.
     elapsed = _time.time() - started
@@ -967,16 +827,16 @@ def respond(message, chat_history, api_key_input, temperature):
             {"role": "user", "content": user_msg},
             {"role": "assistant", "content": partial},
         ]
-        yield typing_history, build_thought_html(thought, active=True), build_avatar_html("talking", mood), build_hud_header("TALKING"), load_status(), build_loading_html(False)
+        yield typing_history, build_thought_html(thought, active=True), build_avatar_html("talking", mood), build_hud_header("TALKING")
 
     final_history = chat_history + [
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": final},
     ]
-    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking", mood), build_hud_header("ONLINE"), load_status(), build_loading_html(False)
+    yield final_history, build_thought_html(thought, active=False), build_avatar_html("talking", mood), build_hud_header("ONLINE")
 
 
-def regenerate_last(chat_history, api_key_input, temperature):
+def regenerate_last(chat_history, temperature=0.87):
     """Regenerate the last assistant reply using the last user message."""
     chat_history = chat_history or []
     # find last user message
@@ -989,16 +849,16 @@ def regenerate_last(chat_history, api_key_input, temperature):
         last_user = trimmed[-1].get("content", "")
         trimmed = trimmed[:-1]
     if not last_user:
-        yield chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False)
+        yield chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE")
         return
 
     # Reuse respond so we keep the same typing/mood performance.
-    for out in respond(last_user, trimmed, api_key_input, temperature):
+    for out in respond(last_user, trimmed, temperature):
         yield out
 
 
 def clear_chat():
-    return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False), ""
+    return [], build_thought_html("screen wiped. start yappin' again", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), ""
 
 
 HEAD_HTML = r"""
@@ -1037,13 +897,8 @@ HEAD_HTML = r"""
 """
 
 
-with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(), css=CSS, head=HEAD_HTML) as demo:
-    theme_style = gr.HTML(
-        build_theme_css(load_saved_theme()),
-        elem_id="theme-style",
-        container=False,
-        padding=False,
-    )
+with gr.Blocks(title="Murdoc Niccals // Kong Studios", theme=gr.themes.Base(), css=CSS, head=HEAD_HTML) as demo:
+    gr.HTML(build_theme_css(), elem_id="theme-style", container=False, padding=False)
     hud_header = gr.HTML(build_hud_header("IDLE"))
 
     with gr.Row(equal_height=True):
@@ -1051,7 +906,6 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
             avatar_html = gr.HTML(build_avatar_html("idle"))
         with gr.Column(scale=7, min_width=420):
             thought_html = gr.HTML(build_thought_html(""))
-            loading_html = gr.HTML(build_loading_html(False), elem_id="loader-slot")
 
             gr.HTML("""
 <div class="panel" style="margin-bottom:0;">
@@ -1063,7 +917,7 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
 </div>""")
             chatbot = gr.Chatbot(
                 label="Chat",
-                height=420,
+                height=460,
                 elem_id="chatbot",
                 type="messages",
                 show_label=False,
@@ -1077,86 +931,41 @@ with gr.Blocks(title="Murdoc x Tung Tung // Kong Factory", theme=gr.themes.Base(
                 lines=3,
             )
 
-            gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">controls</span><span class="panel-code">go</span></div></div>""")
             with gr.Row():
                 send = gr.Button("▶ SEND", variant="primary", elem_id="send-btn", elem_classes=["ctrl-btn", "primary-ctrl"])
                 regen = gr.Button("⟳ RETRY", elem_id="regen-btn", elem_classes=["ctrl-btn"])
                 clear = gr.Button("⏹ CLEAR", elem_id="purge-btn", elem_classes=["ctrl-btn", "danger-ctrl"])
 
-    with gr.Row():
-        with gr.Column(scale=5):
-            with gr.Group():
-                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">settings</span><span class="panel-code">tune</span></div></div>""")
-                temperature = gr.Slider(
-                    minimum=0.0, maximum=1.2, value=0.87, step=0.05,
-                    label="Temperature (chaos level)",
-                )
-                api_key_box = gr.Textbox(visible=False, value="")
-                with gr.Accordion("ADMIN // THEME", open=False):
-                    admin_pass = gr.Textbox(
-                        label="Admin passcode",
-                        type="password",
-                        placeholder="enter admin passcode",
-                    )
-                    unlock_btn = gr.Button("UNLOCK", elem_classes=["btn-ghost"])
-                    theme_dropdown = gr.Dropdown(
-                        choices=[(t["label"], k) for k, t in THEMES.items()],
-                        value=load_saved_theme(),
-                        label="Page theme",
-                        info="Locked until the admin passcode is entered.",
-                        interactive=False,
-                    )
-                    theme_msg = gr.Markdown(
-                        f"Theme: **{THEMES[load_saved_theme()]['label']}**",
-                        elem_classes=["small-note"],
-                    )
-        with gr.Column(scale=5):
-            with gr.Group():
-                gr.HTML("""<div class="panel"><div class="panel-head"><span class="panel-led"></span><span class="panel-title">status</span><span class="panel-code">sys</span></div></div>""")
-                status = gr.Textbox(label="Status", value=load_status(), lines=7, interactive=False, elem_classes=["status-box"])
-                gr.HTML("<div class='small-note'>tip: edit persona.json / knowledge notes to change Murdoc. keep API keys in Space Secrets.</div>")
+    temperature = gr.State(0.87)
 
     demo.load(
-        fn=refresh_theme_on_load,
-        outputs=[theme_style, theme_dropdown, theme_msg],
+        fn=None,
         js="() => { setTimeout(() => { const el = document.getElementById('gb-preloader'); if (el) { el.classList.add('done'); setTimeout(() => el.remove(), 700); } }, 600); }",
     )
 
-    unlock_btn.click(
-        fn=unlock_theme_panel,
-        inputs=[admin_pass],
-        outputs=[theme_dropdown, theme_msg],
-    )
-
-    theme_dropdown.change(
-        fn=apply_theme,
-        inputs=[theme_dropdown, admin_pass],
-        outputs=[theme_style, theme_msg, theme_dropdown],
-    )
-
-    # wiring
     send.click(
         fn=respond,
-        inputs=[msg, chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
+        inputs=[msg, chatbot, temperature],
+        outputs=[chatbot, thought_html, avatar_html, hud_header],
     ).then(fn=lambda: "", outputs=[msg])
 
     msg.submit(
         fn=respond,
-        inputs=[msg, chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
+        inputs=[msg, chatbot, temperature],
+        outputs=[chatbot, thought_html, avatar_html, hud_header],
     ).then(fn=lambda: "", outputs=[msg])
 
     regen.click(
         fn=regenerate_last,
-        inputs=[chatbot, api_key_box, temperature],
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html],
+        inputs=[chatbot, temperature],
+        outputs=[chatbot, thought_html, avatar_html, hud_header],
     )
 
     clear.click(
         fn=clear_chat,
-        outputs=[chatbot, thought_html, avatar_html, hud_header, status, loading_html, msg],
+        outputs=[chatbot, thought_html, avatar_html, hud_header, msg],
     )
+
 
 if __name__ == "__main__":
     demo.launch(
