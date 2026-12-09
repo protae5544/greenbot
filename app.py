@@ -93,10 +93,10 @@ ICON_MIC = _asset_first("icons/btn_mic.png")
 ICON_GEAR = _asset_first("icons/gear.png", "icons/gear_1.png")
 
 USER_AVATAR = _asset_first("user_avatar_chat.png", "user_avatar.png", "user_avatar_1.png")
-USER_AVATAR_PATH = _asset_path("user_avatar_chat.png", "user_avatar.png", "user_avatar_1.png")
-# Chat avatars are square head crops; the frames/*.png files are transparent
-# overlays and look like an empty circle in the small chat avatar slot.
-MURDOC_AVATAR_PATH = _asset_path("avatar_chat.png", "avatar_idle.png")
+# Use the full 800x1000 originals for chat avatars so face position can be
+# controlled precisely by object-position (user gave face-center coords).
+USER_AVATAR_PATH = _asset_path("user_avatar.png", "user_avatar_1.png", "user_avatar_chat.png")
+MURDOC_AVATAR_PATH = _asset_path("avatar_idle.png", "avatar_chat.png")
 USER_NAME = "Tung Tung"
 
 
@@ -756,7 +756,28 @@ textarea:focus, input:focus { outline: none !important; box-shadow: 0 0 0 1px rg
   background: #04110d; border: 1px solid rgba(123,255,106,0.55);
   box-shadow: 0 0 10px rgba(0,255,138,0.25); overflow: hidden;
 }
-#chatbot .avatar-image { object-fit: cover; object-position: center; background: #04110d; }
+#chatbot .avatar-container { background: #04110d; overflow: hidden; }
+#chatbot .avatar-image { background: #04110d; overflow: hidden; }
+/* Gradio 5 renders avatars as <div class="avatar-image"><img ...> (structure varies by version). */
+#chatbot .avatar-image,
+#chatbot .avatar-image img,
+#chatbot .avatar-container img,
+#chatbot img.avatar-image {
+  width: 100% !important; height: 100% !important;
+  object-fit: cover !important; object-position: center 40% !important; display: block;
+}
+/* Face-center positions from real 800x1000 originals (user-provided coords):
+   Tung Tung center (424,385.5) => 53% 39%.  Murdoc center (405,435) => 51% 44%. */
+#chatbot .user-row .avatar-image,
+#chatbot .user-row .avatar-image img,
+#chatbot .user-row .avatar-container img,
+#chatbot [class*="user"] .avatar-image img,
+#chatbot [class*="user"] img.avatar-image { object-position: 53% 39% !important; }
+#chatbot .bot-row .avatar-image,
+#chatbot .bot-row .avatar-image img,
+#chatbot .bot-row .avatar-container img,
+#chatbot [class*="bot"] .avatar-image img,
+#chatbot [class*="bot"] img.avatar-image { object-position: 51% 44% !important; }
 
 /* loading / progress strip */
 #loader-slot { background: transparent !important; border: none !important; padding: 0 !important; }
@@ -873,6 +894,46 @@ def _plain_history(chat_history):
     return plain
 
 
+import time as _time
+
+# Typing reveal: keeps the model fast but makes the character "perform".
+THINK_MIN_SECONDS = 1.2
+TYPE_MIN_SECONDS = 2.8
+TYPE_CHARS_PER_SEC = 34
+TYPE_TICK_SECONDS = 0.06
+
+
+def _sleep(seconds: float) -> None:
+    if seconds > 0:
+        _time.sleep(seconds)
+
+
+def _typewriter_chunks(text: str):
+    text = str(text or "")
+    if not text:
+        yield ""
+        return
+    total = max(TYPE_MIN_SECONDS, len(text) / max(TYPE_CHARS_PER_SEC, 1))
+    steps = max(1, int(total / TYPE_TICK_SECONDS))
+    step_chars = max(1, len(text) // steps)
+    idx = 0
+    while idx < len(text):
+        idx = min(len(text), idx + step_chars)
+        # prefer breaking on whitespace so words don't tear mid-way
+        if idx < len(text):
+            nl = text.find("\n", idx, idx + 12)
+            sp = text.find(" ", idx, idx + 12)
+            pick = -1
+            for cand in (nl, sp):
+                if cand != -1 and (pick == -1 or cand < pick):
+                    pick = cand
+            if pick != -1:
+                idx = pick + 1
+        yield text[:idx]
+        if idx < len(text):
+            _sleep(total / steps)
+
+
 def respond(message, chat_history, api_key_input, temperature):
     chat_history = chat_history or []
     if not message or not str(message).strip():
@@ -882,17 +943,32 @@ def respond(message, chat_history, api_key_input, temperature):
     user_msg = str(message).strip()
     thinking_history = chat_history + [
         {"role": "user", "content": user_msg},
-        {"role": "assistant", "content": "⚡ Murdoc is thinkin'..."},
+        {"role": "assistant", "content": "..."},
     ]
     yield thinking_history, build_thought_html("tunin' my evil genius brain... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status(), build_loading_html(True)
 
+    started = _time.time()
     plain_history = _plain_history(chat_history)
     api_key = (api_key_input or "").strip() or None
     result = generate_reply(user_msg, plain_history, api_key=api_key, temperature=temperature)
 
+    # Keep a minimum "thinking" beat so the character performs, even when the model is fast.
+    elapsed = _time.time() - started
+    if elapsed < THINK_MIN_SECONDS:
+        _sleep(THINK_MIN_SECONDS - elapsed)
+
     thought = result.get("thought_process", "")
     final = result.get("final_response", "")
     mood = result.get("mood", "smug")
+
+    # Reveal the reply like typing, with the mood-matched frame showing while he "talks".
+    for partial in _typewriter_chunks(final):
+        typing_history = chat_history + [
+            {"role": "user", "content": user_msg},
+            {"role": "assistant", "content": partial},
+        ]
+        yield typing_history, build_thought_html(thought, active=True), build_avatar_html("talking", mood), build_hud_header("TALKING"), load_status(), build_loading_html(False)
+
     final_history = chat_history + [
         {"role": "user", "content": user_msg},
         {"role": "assistant", "content": final},
@@ -916,13 +992,9 @@ def regenerate_last(chat_history, api_key_input, temperature):
         yield chat_history, build_thought_html("nothin' to redo, mate", active=False), build_avatar_html("idle", "smug"), build_hud_header("IDLE"), load_status(), build_loading_html(False)
         return
 
-    yield chat_history, build_thought_html("rewindin' the tape... hold up", active=True), build_avatar_html("thinking", "bass"), build_hud_header("THINKING"), load_status(), build_loading_html(True)
-
-    # reuse respond generator logic synchronously by consuming it
-    final = None
+    # Reuse respond so we keep the same typing/mood performance.
     for out in respond(last_user, trimmed, api_key_input, temperature):
-        final = out
-    yield final  # (chat_history, thought_html, avatar_html, hud, status, loading)
+        yield out
 
 
 def clear_chat():
